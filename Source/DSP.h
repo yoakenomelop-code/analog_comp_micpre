@@ -36,6 +36,14 @@ namespace spec
     constexpr double hpfOffBelow = 16, lpfOffAbove = 21000;
     inline int micGainDb  (int step) { return 20 + 5 * clampv (step, 0, 12); }   // 20..80
     inline int lineGainDb (int step) { return -10 + 5 * clampv (step, 0, 6); }   // -10..+20
+    // Tube Pre / EQ
+    inline const std::array<double, 5> gain610 { -10, -5, 0, 5, 10 };
+    inline const std::array<double, 3> low610 { 70, 100, 200 }, high610 { 4500, 7000, 10000 };
+    constexpr double low610Console = 100, high610Console = 10000;
+    inline const std::array<double, 11> steps610 { -9, -6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6, 9 };
+    inline double step610 (double db) { size_t bi = 0; for (size_t i = 0; i < steps610.size(); ++i) if (std::abs (steps610[i] - db) < std::abs (steps610[bi] - db)) bi = i; return steps610[bi]; }
+    inline int step610Index (double db) { size_t bi = 0; for (size_t i = 0; i < steps610.size(); ++i) if (std::abs (steps610[i] - db) < std::abs (steps610[bi] - db)) bi = i; return (int) bi; }
+    inline double levelDb610 (double lv) { return 4 * (lv - 7); }     // LEVEL 0..10: 7 = unity
 }
 
 // ----------------------------------------------------------------- biquad
@@ -155,13 +163,43 @@ namespace circuit
         { "Original transformer", { 110, 0.9, 1.1, 3.0, 0.04 }, 18, -0.4, 14000, -0.8 },
         { "Current transformer",  { 110, 0.7, 0.85, 3.6, 0.03 }, 15, -0.2, 16000, -0.5 },
         { "Transformerless",      { 110, 0, 0.001, 4, 0 }, 5, 0, 20000, 0 } };
+
+    // Tube Pre / EQ
+    struct TubeStage { const char* name; double ceil, b, floor; };
+    inline const TubeStage tube610[3] = { { "12AX7 (NOS)", 1.0, 0.15, -90 }, { "12AX7 (current)", 1.08, 0.12, -92 }, { "5751 (lower gain)", 1.25, 0.08, -95 } };
+    inline const In73 in610[3] = {
+        { "Vintage input transformer", { 80, 1.0, 0.65, 1.9, 0.08 }, 14, 80, 0.6, 16000, -0.8 },
+        { "Current production",        { 90, 0.7, 0.5, 2.3, 0.06 }, 10, 80, 0.4, 18000, -0.5 },
+        { "Transformerless",           { 90, 0, 0.001, 3, 0 }, 5, 80, 0, 20000, 0 } };
+    inline const Out73 out610[3] = {
+        { "Vintage output transformer", { 110, 0.6, 0.6, 2.6, 0.05 }, 15000, -0.7 },
+        { "Current production",         { 120, 0.45, 0.45, 3.1, 0.04 }, 17000, -0.4 },
+        { "Transformerless",            { 120, 0, 0.001, 4, 0 }, 20000, 0 } };
+    // Tube opto compressor
+    struct TubeOut { const char* name; double ceil, b, pkG, floor; };
+    inline const Cell cell2a[3] = { { "T4 cell (new)", 1.0, 1.0, 1.0 }, { "T4 cell (aged)", 1.25, 1.3, 1.6 }, { "T4 cell (fast, modified)", 0.7, 0.7, 0.5 } };
+    inline const TubeOut tube2a[3] = { { "12AX7 + 12BH7 (original)", 1.5, 0.16, 0.5, -90 }, { "Current production tubes", 1.7, 0.12, 0.3, -93 }, { "Solid-state output (mod)", 2.2, 0.04, 0, -98 } };
+    inline const Out3A out2a[3] = {
+        { "Original transformer", { 100, 1.0, 1.0, 2.8, 0.05 }, 16, 0.4, 13000, -1.0 },
+        { "Current transformer",  { 110, 0.75, 0.8, 3.3, 0.04 }, 14, 0.2, 15000, -0.6 },
+        { "Transformerless",      { 110, 0, 0.001, 4, 0 }, 5, 0, 20000, 0 } };
+    // OTA pedal compressor
+    struct OtaCell { const char* name; double ceil, b, floor, k; };
+    struct OtaBuf  { const char* name; double ceil, pkF, pkG, hsF, hsG; };
+    inline const OtaCell ota[3] = { { "OTA 3080 (vintage)", 1.6, 0.04, -84, 1.0 }, { "OTA 3080 (later)", 1.8, 0.03, -86, 0.9 }, { "OTA 13700 (modern)", 2.2, 0.015, -90, 0.8 } };
+    inline const OtaBuf otaBuf[2] = { { "Transistor buffer (original)", 1.4, 900, 0.8, 6000, -1.5 }, { "Op-amp buffer (modern)", 2.5, 900, 0, 12000, -0.4 } };
 }
 
 // fixed-capacity biquad cascade (no allocation on the audio thread)
 template <size_t N> struct Cascade
 {
     std::array<Biquad, N> s; int n = 0;
-    void set (const std::vector<Coefs>& c) { n = (int) std::min (c.size(), N); for (int k = 0; k < n; ++k) s[(size_t) k].c = c[(size_t) k]; }
+    void set (const std::vector<Coefs>& c)
+    {
+        const int m = (int) std::min (c.size(), N);
+        for (int k = n; k < m; ++k) s[(size_t) k].reset();   // sections added back start clean (as in the JS version)
+        n = m; for (int k = 0; k < n; ++k) s[(size_t) k].c = c[(size_t) k];
+    }
     inline double process (double x) noexcept { for (int k = 0; k < n; ++k) x = s[(size_t) k].process (x); return x; }
     void reset() { for (auto& b : s) b.reset(); }
 };
@@ -263,11 +301,14 @@ struct Fet76Params
 {
     int variant = 1;              // 0 Early (Blue), 1 Low-noise (Black), 2 Late (Silver)
     double input = 6, output = 0, attack = 3, release = 5;
-    int ratio = 0;                // 0..3 = 4/8/12/20, 4 = ALL
+    int ratio = 0;                // 0..3 = 4/8/12/20, 4 = ALL, 5 = OFF
     bool analog = true;
+    int mode = 0;                 // 0 SINGLE, 1 DUAL, 2 SUSTAIN
+    bool scHpf = false;           // side-chain bass filter
+    double dry = 0;               // parallel: dry level 0..100 %
     int fet = 0, inX = 0, out = 0;                                           // circuit (0 = revision standard)
     double bias = 0, headroom = 24, detector = 50, iron = 100, age = 0, noise = 0;
-    auto tie() const { return std::tie (variant, input, output, attack, release, ratio, analog, fet, inX, out, bias, headroom, detector, iron, age, noise); }
+    auto tie() const { return std::tie (variant, input, output, attack, release, ratio, analog, mode, scHpf, dry, fet, inX, out, bias, headroom, detector, iron, age, noise); }
     bool operator== (const Fet76Params& o) const { return tie() == o.tie(); }
     bool operator!= (const Fet76Params& o) const { return ! (*this == o); }
     int fetIdx() const { return fet > 0 ? clampv (fet, 1, 4) : circuit::std76[clampv (variant, 0, 2)][0]; }
@@ -286,6 +327,69 @@ struct Opto3AParams
     bool operator!= (const Opto3AParams& o) const { return ! (*this == o); }
 };
 inline Coefs design3aSC (const Opto3AParams& p, double fs) { return highShelf (fs, std::min (p.scFreq(), fs * 0.45), 0.6, p.hf / 100.0 * 10.0); }
+
+// ================================================================= Tube Pre / EQ, Tube opto, OTA pedal comp parameters
+struct Tube610Params
+{
+    int variant = 1;              // 0 Console (100 Hz / 10 kHz), 1 Deluxe (3-point shelves)
+    int input = 1, imp = 0, gain = 2;   // input 0 MIC / 1 LINE / 2 HI-Z; imp 0 = 500 Ω / 47 kΩ, 1 = 2 kΩ / 2.2 MΩ; gain = switch index (−10..+10 dB)
+    double level = 7;
+    int lowFreq = 1; double lowGain = 0; int highFreq = 2; double highGain = 0;   // shelf gains in dB (stepped)
+    bool eqIn = true, phase = false;
+    double output = 0;
+    bool analog = true;
+    int tube = 0, inX = 0, outX = 0;
+    double bias = 0, headroom = 24, iron = 100, age = 0, noise = 0;
+    auto tie() const { return std::tie (variant, input, imp, gain, level, lowFreq, lowGain, highFreq, highGain, eqIn, phase, output, analog, tube, inX, outX, bias, headroom, iron, age, noise); }
+    bool operator== (const Tube610Params& o) const { return tie() == o.tie(); }
+    bool operator!= (const Tube610Params& o) const { return ! (*this == o); }
+    double lowHz()  const { return variant == 0 ? spec::low610Console  : spec::low610[(size_t) clampv (lowFreq, 0, 2)]; }
+    double highHz() const { return variant == 0 ? spec::high610Console : spec::high610[(size_t) clampv (highFreq, 0, 2)]; }
+};
+struct Opto2AParams
+{
+    int variant = 1;              // 0 Early (slowest), 1 Mid-60s, 2 Late-60s (faster)
+    double peak = 40, gain = 50;
+    bool limit = false, rel = false;   // rel: FAST release
+    double emph = 0, dry = 0;
+    bool analog = true;
+    int cell = 0, tube = 0, outX = 0;
+    double memory = 50, bias = 0, headroom = 24, iron = 100, age = 0, noise = 0;
+    auto tie() const { return std::tie (variant, peak, gain, limit, rel, emph, dry, analog, cell, tube, outX, memory, bias, headroom, iron, age, noise); }
+    bool operator== (const Opto2AParams& o) const { return tie() == o.tie(); }
+    bool operator!= (const Opto2AParams& o) const { return ! (*this == o); }
+};
+struct OtaParams
+{
+    double sens = 50, output = 0;
+    bool attack = false;          // FAST attack
+    double tone = 50, dry = 0;
+    bool analog = true;
+    int ota = 0, buf = 0;
+    double bias = 0, headroom = 24, age = 0, noise = 0;
+    auto tie() const { return std::tie (sens, output, attack, tone, dry, analog, ota, buf, bias, headroom, age, noise); }
+    bool operator== (const OtaParams& o) const { return tie() == o.tie(); }
+    bool operator!= (const OtaParams& o) const { return ! (*this == o); }
+};
+// input loading: MIC 500 Ω / 2 kΩ, HI-Z 47 kΩ / 2.2 MΩ (LINE: none)
+inline std::vector<Coefs> designImp610 (const Tube610Params& p, double fs)
+{
+    if (p.input == 0) return p.imp ? std::vector<Coefs> { peak (fs, 5000, 0.7, 0.6) } : std::vector<Coefs> { lowShelf (fs, 150, 0.7, 0.8), highShelf (fs, std::min (9000.0, fs * 0.45), 0.6, -1.2) };
+    if (p.input == 2) return p.imp ? std::vector<Coefs> { peak (fs, 4200, 1.2, 1.8) } : std::vector<Coefs> { highShelf (fs, 3500, 0.6, -2.5) };
+    return {};
+}
+enum Band610 { k610Imp = 0, k610Low, k610High, k610NumBands };
+inline std::array<BandDesign, k610NumBands> design610 (const Tube610Params& p, double fs, double skew = 1.0)
+{
+    std::array<BandDesign, k610NumBands> b;
+    const double lg = spec::step610 (p.lowGain), hg = spec::step610 (p.highGain), fL = p.lowHz() * skew, fH = p.highHz() * skew;
+    b[k610Imp].secs = designImp610 (p, fs);
+    b[k610Low].freq = fL;  if (std::abs (lg) > 0.01) b[k610Low].secs = { lowShelf (fs, fL, 0.5, lg) };
+    b[k610High].freq = fH; if (std::abs (hg) > 0.01) b[k610High].secs = { highShelf (fs, std::min (fH, fs * 0.45), 0.5, hg) };
+    return b;
+}
+inline Coefs designTone (const OtaParams& p, double fs) { const double g = (p.tone - 50) / 50 * 6; return std::abs (g) > 0.01 ? highShelf (fs, std::min (2500.0, fs * 0.45), 0.6, g) : Coefs(); }
+inline Coefs design2aSC (const Opto2AParams& p, double fs) { return highShelf (fs, std::min (3000.0, fs * 0.45), 0.6, p.emph / 100.0 * 10.0); }
 
 // ----------------------------------------------------------------- analog coloration (small-signal)
 inline std::vector<Coefs> analogTail (std::vector<Coefs> s, double age, double fs)
@@ -330,6 +434,41 @@ inline std::vector<Coefs> designAnalog (const Opto3AParams& p, double fs)
     if (O.lsG != 0) s.push_back (lowShelf (fs, 80, 0.7, O.lsG));
     if (A.pkG != 0) s.push_back (peak (fs, 2200, 0.7, A.pkG));
     if (O.hsG != 0) s.push_back (hs (O.hsF, 0.5, O.hsG));
+    return analogTail (s, p.age / 100.0, fs);
+}
+
+inline std::vector<Coefs> designAnalog (const Tube610Params& p, double fs)
+{
+    if (! p.analog) return {};
+    using namespace circuit;
+    const auto& X = in610[clampv (p.inX, 0, 2)]; const auto& O = out610[clampv (p.outX, 0, 2)];
+    auto hs = [fs] (double f, double q, double g) { return highShelf (fs, std::min (f, fs * 0.45), q, g); };
+    std::vector<Coefs> s { hp1 (fs, X.hp) };
+    if (X.bumpG != 0) s.push_back (peak (fs, X.bumpF, 0.8, X.bumpG));
+    if (X.hsG != 0) s.push_back (hs (X.hsF, 0.5, X.hsG));
+    if (O.hsG != 0) s.push_back (hs (O.hsF, 0.5, O.hsG));
+    return analogTail (s, p.age / 100.0, fs);
+}
+inline std::vector<Coefs> designAnalog (const Opto2AParams& p, double fs)
+{
+    if (! p.analog) return {};
+    using namespace circuit;
+    const auto& T = tube2a[clampv (p.tube, 0, 2)]; const auto& O = out2a[clampv (p.outX, 0, 2)];
+    auto hs = [fs] (double f, double q, double g) { return highShelf (fs, std::min (f, fs * 0.45), q, g); };
+    std::vector<Coefs> s { hp1 (fs, O.hp) };
+    if (O.lsG != 0) s.push_back (lowShelf (fs, 90, 0.7, O.lsG));
+    if (T.pkG != 0) s.push_back (peak (fs, 2800, 0.7, T.pkG));
+    if (O.hsG != 0) s.push_back (hs (O.hsF, 0.5, O.hsG));
+    return analogTail (s, p.age / 100.0, fs);
+}
+inline std::vector<Coefs> designAnalog (const OtaParams& p, double fs)
+{
+    if (! p.analog) return {};
+    const auto& B = circuit::otaBuf[clampv (p.buf, 0, 1)];
+    auto hs = [fs] (double f, double q, double g) { return highShelf (fs, std::min (f, fs * 0.45), q, g); };
+    std::vector<Coefs> s { hp1 (fs, 12) };
+    if (B.pkG != 0) s.push_back (peak (fs, B.pkF, 0.7, B.pkG));
+    if (B.hsG != 0) s.push_back (hs (B.hsF, 0.5, B.hsG));
     return analogTail (s, p.age / 100.0, fs);
 }
 
@@ -400,86 +539,51 @@ private:
 };
 
 // ================================================================= FET compressor
-class Fet76
+// One unit (detector + FET gain cell + Class-A line amp). Fet76 runs one, or two in series (DUAL / SUSTAIN).
+struct FetStageCfg { double input = 0, output = 0, attack = 3, release = 5; int ratio = 0; double drive = 1; };
+inline int fetStages (const Fet76Params& p, FetStageCfg* st)
+{
+    const int m = p.mode, r = clampv (p.ratio, 0, 5);
+    auto cl = [] (double x) { return clampv (x, 1.0, 7.0); };
+    if (m == 1) { st[0] = { p.input, 0, p.attack, p.release, r, 1.6 }; st[1] = { p.input - 12, p.output, p.attack, p.release, r, 1.6 }; return 2; }
+    if (m == 2) { st[0] = { p.input, 0, p.attack, cl (p.release + 1.5), r == 5 ? 5 : 3, 1 }; st[1] = { p.input - 6, p.output, cl (p.attack - 1), cl (p.release - 1), r == 5 ? 5 : 0, 1 }; return 2; }
+    st[0] = { p.input, p.output, p.attack, p.release, r, 1 }; return 1;
+}
+class FetCore
 {
 public:
     struct Var { double atkScale, relScale, knee, thd, bias, thr; };
     static const Var& var (int i) { static const Var v[3] = { { 1.25, 1.1, 8, 0.10, 0.18, -17 }, { 1.0, 1.0, 6, 0.06, 0.10, -18 }, { 0.9, 0.9, 4, 0.035, 0.06, -19 } }; return v[clampv (i, 0, 2)]; }
 
-    void prepare (double sampleRate)
+    void prepare (double sampleRate, uint32_t seedL, uint32_t seedR)
     {
-        fs = sampleRate; env = grDb = slow = 0;
-        for (size_t c = 0; c < 2; ++c) { dc[c].prepare (fs); col[c].reset(); inX[c].reset(); outX[c].reset(); noise[c].prepare (fs, c ? 24233u : 23456u); }
-        update();
+        fs = sampleRate; grDb = slow = 0;
+        for (size_t c = 0; c < 2; ++c) { dc[c].prepare (fs); col[c].reset(); hp[c].reset(); inX[c].reset(); outX[c].reset(); noise[c].prepare (fs, c ? seedR : seedL); }
     }
-    void setParams (const Fet76Params& np) { if (np != p) { p = np; update(); } }
-
-    double gain (double xDb) const
-    {
-        const double o = xDb - thr; double gr;
-        if (2 * o < -knee) gr = 0;
-        else if (2 * std::abs (o) <= knee) gr = (1 - 1 / ratio) * (o + knee / 2) * (o + knee / 2) / (2 * knee);
-        else gr = (1 - 1 / ratio) * o;
-        if (all && o > 0) gr += 0.35 * o;
-        return gr;
-    }
-    double inputDb() const { return p.input; }
-
-    void process (float* const* chans, int numCh, int n) noexcept
-    {
-        const auto& v = var (p.variant);
-        float* L = chans[0]; float* R = numCh > 1 ? chans[1] : chans[0];
-        float pk = 0, grMax = 0;
-        for (int i = 0; i < n; ++i)
-        {
-            double l = L[i] * inG, r = R[i] * inG;
-            if (p.analog) { l = inX[0].process (l); r = inX[1].process (r); }
-            const double lvl = linToDb (std::max (std::abs (l), std::abs (r)));
-            const double target = gain (lvl);
-            slow = slowC * slow + (1 - slowC) * grDb;
-            if (target > grDb) grDb = aA * grDb + (1 - aA) * target;
-            else { const double ar = coef (trMs * (1 + pd * slow / 12), fs); grDb = ar * grDb + (1 - ar) * target; }
-            const double g = dbToLin (-grDb);
-            double yl = l * g, yr = r * g;
-            if (p.analog)
-            {
-                const double drive = v.thd * fetThd * (1 + grDb / 6) * (all ? 2.2 : 1);
-                const double b = v.bias * fetBias * (1 + grDb / 10);
-                yl = sat (yl * (1 + drive), outCeil, b) / (1 + drive);
-                yr = sat (yr * (1 + drive), outCeil, b) / (1 + drive);
-                yl = col[0].process (outX[0].process (yl)) + noise[0].next();
-                yr = col[1].process (outX[1].process (yr)) + noise[1].next();
-            }
-            yl = dc[0].process (yl) * outG; yr = dc[1].process (yr) * outG;
-            L[i] = (float) yl; if (numCh > 1) R[i] = (float) yr;
-            pk = std::max (pk, (float) std::max (std::abs (yl), std::abs (yr)));
-            grMax = std::max (grMax, (float) grDb);
-        }
-        outPeak = pk; grMeter = grMax;
-    }
-    float outPeak = 0, grMeter = 0;
-
-private:
-    void update()
+    void configure (const Fet76Params& p, const FetStageCfg& st)
     {
         using namespace circuit;
-        const auto& v = var (p.variant);
-        const double ta = 0.8 * std::pow (0.02 / 0.8, (p.attack - 1) / 6) * v.atkScale;     // ms: 800 µs → 20 µs
-        const double tr = 1100 * std::pow (50.0 / 1100, (p.release - 1) / 6) * v.relScale;  // ms: 1100 → 50
-        all = p.ratio == 4;
-        static const double ratios[5] = { 4, 8, 12, 20, 20 };
-        ratio = ratios[clampv (p.ratio, 0, 4)];
-        knee = all ? 14 : v.knee * (p.ratio == 0 ? 1.4 : 1);
+        v = var (p.variant);
+        const double ta = 0.8 * std::pow (0.02 / 0.8, (st.attack - 1) / 6) * v.atkScale;     // ms: 800 µs → 20 µs
+        const double tr = 1100 * std::pow (50.0 / 1100, (st.release - 1) / 6) * v.relScale;  // ms: 1100 → 50
+        const int ri = clampv (st.ratio, 0, 5);
+        all = ri == 4; off = ri == 5;
+        static const double ratios[6] = { 4, 8, 12, 20, 20, 4 };
+        ratio = ratios[ri];
+        knee = all ? 14 : v.knee * (ri == 0 ? 1.4 : 1);
         thr = v.thr + (all ? -2 : 0);
         aA = coef (all ? ta * 0.6 : ta, fs);
         trMs = all ? tr * 1.3 : tr;
-        inG = dbToLin (p.input); outG = dbToLin (p.output);
+        drive = st.drive;
+        inG = dbToLin (st.input); outG = dbToLin (st.output);
         slowC = coef (400, fs);
+        scHpf = p.scHpf; const auto h = hp2 (fs, 100, 0.707); hp[0].c = h; hp[1].c = h;
         const auto& F = fet76[p.fetIdx()]; const auto& X = in76[p.inIdx()]; const auto& O = out76[p.outIdx()];
         const double age = p.age / 100, iron = p.iron / 100, V = std::pow (p.headroom / 24, 1.5), ceilAge = 1 - 0.25 * age;
         fetThd = F.thd; fetBias = F.bias * (1 + p.bias / 100) * O.b;
         outCeil = 1.4 * O.ceil * V * ceilAge;
         pd = p.detector / 50;
+        analog = p.analog;
         for (size_t c = 0; c < 2; ++c)
         {
             inX[c].set (&X.x, fs, iron, ceilAge); outX[c].set (O.hasX ? &O.x : nullptr, fs, iron, ceilAge);
@@ -487,11 +591,107 @@ private:
         }
         const auto cc = designAnalog (p, fs); col[0].set (cc); col[1].set (cc);
     }
-    Fet76Params p;
-    double fs = 48000, env = 0, grDb = 0, slow = 0, ratio = 4, knee = 6, thr = -18, aA = 0, trMs = 100, inG = 1, outG = 1, slowC = 0;
+    double gain (double xDb) const
+    {
+        if (off) return 0;
+        const double o = xDb - thr; double gr;
+        if (2 * o < -knee) gr = 0;
+        else if (2 * std::abs (o) <= knee) gr = (1 - 1 / ratio) * (o + knee / 2) * (o + knee / 2) / (2 * knee);
+        else gr = (1 - 1 / ratio) * o;
+        if (all && o > 0) gr += 0.35 * o;
+        return gr;
+    }
+    // R may alias L (mono); returns the largest gain reduction in this block
+    double process (float* L, float* R, int n, bool stereo) noexcept
+    {
+        double grMax = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            double l = L[i] * inG, r = R[i] * inG;
+            if (analog) { l = inX[0].process (l); r = inX[1].process (r); }
+            const double dl = scHpf ? hp[0].process (l) : l, dr = scHpf ? hp[1].process (r) : r;
+            const double lvl = linToDb (std::max (std::abs (dl), std::abs (dr)));
+            const double target = gain (lvl);
+            slow = slowC * slow + (1 - slowC) * grDb;
+            if (target > grDb) grDb = aA * grDb + (1 - aA) * target;
+            else { const double ar = coef (trMs * (1 + pd * slow / 12), fs); grDb = ar * grDb + (1 - ar) * target; }
+            const double g = dbToLin (-grDb);
+            double yl = l * g, yr = r * g;
+            if (analog)
+            {
+                const double dr2 = v.thd * fetThd * (1 + grDb / 6) * (all ? 2.2 : 1) * drive;
+                const double b = v.bias * fetBias * (1 + grDb / 10);
+                yl = sat (yl * (1 + dr2), outCeil, b) / (1 + dr2);
+                yr = sat (yr * (1 + dr2), outCeil, b) / (1 + dr2);
+                yl = col[0].process (outX[0].process (yl)) + noise[0].next();
+                yr = col[1].process (outX[1].process (yr)) + noise[1].next();
+            }
+            yl = dc[0].process (yl) * outG; yr = dc[1].process (yr) * outG;
+            L[i] = (float) yl; if (stereo) R[i] = (float) yr;
+            grMax = std::max (grMax, grDb);
+        }
+        return grMax;
+    }
+private:
+    Var v { 1, 1, 6, 0.06, 0.1, -18 };
+    double fs = 48000, grDb = 0, slow = 0, ratio = 4, knee = 6, thr = -18, aA = 0, trMs = 100, inG = 1, outG = 1, slowC = 0, drive = 1;
     double fetThd = 1, fetBias = 1, outCeil = 1.4, pd = 1;
-    bool all = false;
-    DCBlock dc[2]; Cascade<8> col[2]; Xfmr inX[2], outX[2]; Noise noise[2];
+    bool all = false, off = false, scHpf = false, analog = true;
+    DCBlock dc[2]; Cascade<8> col[2]; Biquad hp[2]; Xfmr inX[2], outX[2]; Noise noise[2];
+};
+
+// MODE: SINGLE = one unit; DUAL = two units in series, both driven harder; SUSTAIN = fast 20:1 into a smoother 4:1.
+// DRY blends the unprocessed input (parallel compression).
+class Fet76
+{
+public:
+    void prepare (double sampleRate)
+    {
+        fs = sampleRate;
+        a.prepare (fs, 23456u, 24233u); b.prepare (fs, 25111u, 26999u);
+        update();
+    }
+    void setParams (const Fet76Params& np) { if (np != p) { p = np; update(); } }
+    double gain (double xDb) const { return a.gain (xDb); }
+    double inputDb() const { return p.input; }
+    double curve (double xin) const
+    {
+        double gr = a.gain (xin + st[0].input);
+        if (nStages > 1) gr += b.gain (xin + st[0].input - gr + st[1].input);
+        return xin - gr;
+    }
+    void process (float* const* chans, int numCh, int n) noexcept
+    {
+        const bool stereo = numCh > 1;
+        float* L = chans[0]; float* R = stereo ? chans[1] : chans[0];
+        float pk = 0; double grMax = 0;
+        for (int o = 0; o < n; o += 256)
+        {
+            const int k = std::min (256, n - o);
+            float* l = L + o; float* r = R + o;
+            if (dryG > 0) for (int i = 0; i < k; ++i) { dl[(size_t) i] = l[i]; dr[(size_t) i] = r[i]; }
+            double g = a.process (l, r, k, stereo);
+            if (nStages > 1) g += b.process (l, r, k, stereo);
+            if (dryG > 0) for (int i = 0; i < k; ++i) { l[i] = (float) (l[i] + dryG * dl[(size_t) i]); if (stereo) r[i] = (float) (r[i] + dryG * dr[(size_t) i]); }
+            for (int i = 0; i < k; ++i) pk = std::max (pk, std::max (std::abs (l[i]), std::abs (r[i])));
+            grMax = std::max (grMax, g);
+        }
+        outPeak = pk; grMeter = (float) grMax;
+    }
+    float outPeak = 0, grMeter = 0;
+
+private:
+    void update()
+    {
+        nStages = fetStages (p, st.data());
+        a.configure (p, st[0]); if (nStages > 1) b.configure (p, st[1]);
+        dryG = p.dry / 100;
+    }
+    Fet76Params p;
+    double fs = 48000, dryG = 0;
+    std::array<FetStageCfg, 2> st {}; int nStages = 1;
+    FetCore a, b;
+    std::array<float, 256> dl {}, dr {};
 };
 
 // ================================================================= Opto leveler (solid-state)
@@ -513,6 +713,7 @@ public:
         return (1 - 1 / ratio) * o;
     }
     double scDriveDb() const { return p.peak * 0.4; }
+    double curve (double xin) const { return xin - gain (xin + p.peak * 0.4); }
 
     void process (float* const* chans, int numCh, int n) noexcept
     {
@@ -572,6 +773,226 @@ private:
     double fs = 48000, fast = 0, slowS = 0, mem = 0, scG = 1, outG = 1, ratio = 3, knee = 14, thr = -12, relFast = 0, memA = 0, memR = 0;
     double cellAtk = 1, cellSlow = 1, memScale = 1, ampCeil = 1.8, ampBias = 0.05;
     Biquad sc[2]; DCBlock dc[2]; Cascade<8> col[2]; Xfmr outX[2]; Noise noise[2];
+};
+
+// ================================================================= Tube Pre / EQ
+class Tube610
+{
+public:
+    void prepare (double sampleRate)
+    {
+        fs = sampleRate;
+        for (size_t c = 0; c < 2; ++c) { auto& st = ch[c]; st.dc.prepare (fs); st.secs.reset(); st.inX.reset(); st.outX.reset(); st.noise.prepare (fs, 45678u + 911u * (uint32_t) c); }
+        update();
+    }
+    void setParams (const Tube610Params& np) { if (np != p) { p = np; update(); } }
+    void process (float* const* chans, int numCh, int n) noexcept
+    {
+        float pk = 0;
+        for (int c = 0; c < numCh && c < 2; ++c)
+        {
+            auto& st = ch[(size_t) c]; float* buf = chans[c];
+            for (int i = 0; i < n; ++i)
+            {
+                double x = buf[i] * inG;
+                if (p.analog) { x = st.inX.process (x); x = sat (x * d1, c1, b1) / d1; }
+                x = st.secs.process (x);
+                x *= lvG;
+                if (p.analog) { x = sat (x, c2, b2); x = st.outX.process (x); x += st.noise.next(); }
+                x = st.dc.process (x) * outG;
+                buf[i] = (float) x;
+                pk = std::max (pk, (float) std::abs (x));
+            }
+        }
+        outPeak = pk;
+    }
+    float outPeak = 0, grMeter = 0;
+
+private:
+    void update()
+    {
+        using namespace circuit;
+        const auto& T = tube610[clampv (p.tube, 0, 2)]; const auto& X = in610[clampv (p.inX, 0, 2)]; const auto& O = out610[clampv (p.outX, 0, 2)];
+        const double age = p.age / 100, iron = p.iron / 100, V = std::pow (p.headroom / 24, 1.5), ceilAge = 1 - 0.25 * age;
+        const auto ana = designAnalog (p, fs);
+        for (size_t c = 0; c < 2; ++c)
+        {
+            auto& st = ch[c];
+            const auto bands = design610 (p, fs, c ? 1 + 0.03 * age : 1.0);
+            std::vector<Coefs> all = ana;
+            for (int b = 0; b < k610NumBands; ++b)
+                if (p.eqIn || b == k610Imp)
+                    for (auto& k : bands[(size_t) b].secs) all.push_back (k);
+            st.secs.set (all);
+            st.inX.set (&X.x, fs, iron, ceilAge); st.outX.set (&O.x, fs, iron, ceilAge);
+            st.noise.set (noiseDb (T.floor, p.noise, age), p.analog && p.noise > 0);
+        }
+        d1 = p.input == 0 ? 1.8 : p.input == 2 ? 1.35 : 1.0;
+        c1 = 1.5 * T.ceil * V * ceilAge; c2 = 1.8 * T.ceil * V * ceilAge;
+        b1 = T.b + p.bias / 100 * 0.3; b2 = b1 * 0.6;
+        inG = dbToLin (spec::gain610[(size_t) clampv (p.gain, 0, 4)]) * (p.phase ? -1.0 : 1.0);
+        lvG = dbToLin (spec::levelDb610 (p.level));
+        outG = dbToLin (p.output);
+    }
+    struct Chan { Cascade<12> secs; DCBlock dc; Xfmr inX, outX; Noise noise; };
+    std::array<Chan, 2> ch;
+    Tube610Params p;
+    double fs = 48000, inG = 1, lvG = 1, outG = 1, d1 = 1, c1 = 1.5, c2 = 1.8, b1 = 0.15, b2 = 0.09;
+};
+
+// ================================================================= Tube opto compressor (T4-style cell)
+class Opto2A
+{
+public:
+    struct Var { double atk, rel, slow; };
+    static const Var& var (int i) { static const Var v[3] = { { 1.2, 1.3, 1.6 }, { 1.0, 1.0, 1.0 }, { 0.85, 0.75, 0.6 } }; return v[clampv (i, 0, 2)]; }
+    void prepare (double sampleRate)
+    {
+        fs = sampleRate; fast = slowS = mem = 0;
+        for (size_t c = 0; c < 2; ++c) { sc[c].reset(); dc[c].prepare (fs); col[c].reset(); outX[c].reset(); noise[c].prepare (fs, c ? 68411u : 67890u); }
+        update();
+    }
+    void setParams (const Opto2AParams& np) { if (np != p) { p = np; update(); } }
+    double gain (double xDb) const
+    {
+        const double o = xDb - thr;
+        if (2 * o < -knee) return 0;
+        if (2 * std::abs (o) <= knee) return (1 - 1 / ratio) * (o + knee / 2) * (o + knee / 2) / (2 * knee);
+        return (1 - 1 / ratio) * o;
+    }
+    double curve (double xin) const { return xin - gain (xin + p.peak * 0.3); }
+    void process (float* const* chans, int numCh, int n) noexcept
+    {
+        float* L = chans[0]; float* R = numCh > 1 ? chans[1] : chans[0];
+        float pk = 0, grMax = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double xl = L[i], xr = R[i];
+            const double sl = sc[0].process (xl * scG), sr = sc[1].process (xr * scG);
+            const double t = gain (linToDb (std::max (std::abs (sl), std::abs (sr))));
+            const double atk = coef (clampv (10 * 6 / (6 + std::max (t - fast, 0.0)), 2.0, 12.0) * atkK, fs);
+            const double memTarget = clampv (slowS / 12, 0.0, 1.0);
+            mem = memTarget > mem ? memA * mem + (1 - memA) * memTarget : memR * mem + (1 - memR) * memTarget;
+            const double relSlow = coef ((400 + 4000 * mem * memScale) * slowK, fs);
+            fast  = t > fast  ? atk * fast  + (1 - atk) * t : relFast * fast + (1 - relFast) * t;
+            slowS = t > slowS ? atk * slowS + (1 - atk) * t : relSlow * slowS + (1 - relSlow) * t;
+            const double gr = 0.6 * fast + 0.4 * slowS;
+            const double g = dbToLin (-gr) * outG;
+            double yl = xl * g, yr = xr * g;
+            if (p.analog)
+            {
+                yl = sat (yl, ampCeil, ampBias); yr = sat (yr, ampCeil, ampBias);
+                yl = col[0].process (outX[0].process (yl)) + noise[0].next();
+                yr = col[1].process (outX[1].process (yr)) + noise[1].next();
+            }
+            yl = dc[0].process (yl) + dryG * xl; yr = dc[1].process (yr) + dryG * xr;
+            L[i] = (float) yl; if (numCh > 1) R[i] = (float) yr;
+            pk = std::max (pk, (float) std::max (std::abs (yl), std::abs (yr)));
+            grMax = std::max (grMax, (float) gr);
+        }
+        outPeak = pk; grMeter = grMax;
+    }
+    float outPeak = 0, grMeter = 0;
+
+private:
+    void update()
+    {
+        using namespace circuit;
+        const auto& V2 = var (p.variant);
+        const auto c = design2aSC (p, fs); for (auto& b : sc) b.c = c;
+        scG = dbToLin (p.peak * 0.3);
+        outG = dbToLin ((p.gain - 50) * 0.5);
+        ratio = p.limit ? 12 : 4; knee = p.limit ? 8 : 14; thr = -10;
+        const auto& C = cell2a[clampv (p.cell, 0, 2)]; const auto& T = tube2a[clampv (p.tube, 0, 2)]; const auto& O = out2a[clampv (p.outX, 0, 2)];
+        atkK = C.atk * V2.atk;
+        relFast = coef (60 / std::log (6.0) * C.rel * V2.rel * (p.rel ? 0.5 : 1.0), fs);
+        slowK = C.slow * V2.slow * (p.rel ? 0.35 : 1.0);
+        memA = coef (2500, fs); memR = coef (10000, fs);
+        memScale = p.memory / 50;
+        const double age = p.age / 100, iron = p.iron / 100, V = std::pow (p.headroom / 24, 1.5), ceilAge = 1 - 0.25 * age;
+        ampCeil = T.ceil * V * ceilAge; ampBias = T.b + p.bias / 100 * 0.25;
+        for (size_t k = 0; k < 2; ++k)
+        {
+            outX[k].set (&O.x, fs, iron, ceilAge);
+            noise[k].set (noiseDb (T.floor, p.noise, age), p.analog && p.noise > 0);
+        }
+        const auto cc = designAnalog (p, fs); col[0].set (cc); col[1].set (cc);
+        dryG = p.dry / 100;
+    }
+    Opto2AParams p;
+    double fs = 48000, fast = 0, slowS = 0, mem = 0, scG = 1, outG = 1, ratio = 4, knee = 14, thr = -10, relFast = 0, memA = 0, memR = 0;
+    double atkK = 1, slowK = 1, memScale = 1, ampCeil = 1.5, ampBias = 0.16, dryG = 0;
+    Biquad sc[2]; DCBlock dc[2]; Cascade<8> col[2]; Xfmr outX[2]; Noise noise[2];
+};
+
+// ================================================================= OTA pedal compressor (feedback)
+class OtaComp
+{
+public:
+    void prepare (double sampleRate)
+    {
+        fs = sampleRate; env = 0;
+        for (size_t c = 0; c < 2; ++c) { dc[c].prepare (fs); col[c].reset(); tone[c].reset(); noise[c].prepare (fs, c ? 57391u : 56789u); }
+        update();
+    }
+    void setParams (const OtaParams& np) { if (np != p) { p = np; update(); } }
+    // steady state of the feedback loop: y + K²y³ = x → gain reduction (dB) for a level after SENS
+    double gain (double xDb) const
+    {
+        const double x = dbToLin (xDb), K2 = K * K;
+        double y = std::min (x, std::cbrt (x / K2));
+        for (int i = 0; i < 30; ++i) y -= (K2 * y * y * y + y - x) / (3 * K2 * y * y + 1);
+        return xDb - linToDb (y);
+    }
+    double curve (double xin) const { const double x = xin + p.sens * 0.3; return x - gain (x); }
+    void process (float* const* chans, int numCh, int n) noexcept
+    {
+        float* L = chans[0]; float* R = numCh > 1 ? chans[1] : chans[0];
+        float pk = 0, grMax = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double xl = L[i], xr = R[i];
+            double ul = xl, ur = xr;
+            if (p.analog) { ul = sat (ul, otaCeil, otaBias); ur = sat (ur, otaCeil, otaBias); }
+            ul *= pre; ur *= pre;
+            const double ke = K * env, g = 1 / (1 + ke * ke);
+            double yl = ul * g, yr = ur * g;
+            const double lv = std::max (std::abs (yl), std::abs (yr));
+            env = lv > env ? aA * env + (1 - aA) * lv : aR * env + (1 - aR) * lv;
+            if (p.analog)
+            {
+                yl = sat (yl, bufCeil, 0.02); yr = sat (yr, bufCeil, 0.02);
+                yl = col[0].process (yl) + noise[0].next(); yr = col[1].process (yr) + noise[1].next();
+            }
+            yl = tone[0].process (yl); yr = tone[1].process (yr);
+            yl = dc[0].process (yl) * outG + dryG * xl; yr = dc[1].process (yr) * outG + dryG * xr;
+            L[i] = (float) yl; if (numCh > 1) R[i] = (float) yr;
+            pk = std::max (pk, (float) std::max (std::abs (yl), std::abs (yr)));
+            grMax = std::max (grMax, (float) (20 * std::log10 (1 + ke * ke)));
+        }
+        outPeak = pk; grMeter = grMax;
+    }
+    float outPeak = 0, grMeter = 0;
+
+private:
+    void update()
+    {
+        using namespace circuit;
+        const auto& O = ota[clampv (p.ota, 0, 2)]; const auto& B = otaBuf[clampv (p.buf, 0, 1)];
+        const double age = p.age / 100, V = std::pow (p.headroom / 24, 1.5), ceilAge = 1 - 0.25 * age;
+        pre = dbToLin (p.sens * 0.3);
+        K = 10 * O.k;
+        aA = coef ((p.attack ? 1 : 6) * (1 + 0.5 * age), fs); aR = coef (350 * (1 + 0.5 * age), fs);
+        otaCeil = O.ceil * V * ceilAge; otaBias = O.b + p.bias / 100 * 0.2;
+        bufCeil = B.ceil * V * ceilAge;
+        const auto tc = designTone (p, fs); tone[0].c = tc; tone[1].c = tc;
+        for (size_t k = 0; k < 2; ++k) noise[k].set (noiseDb (O.floor + p.sens * 0.15, p.noise, age), p.analog && p.noise > 0);
+        const auto cc = designAnalog (p, fs); col[0].set (cc); col[1].set (cc);
+        dryG = p.dry / 100; outG = dbToLin (p.output);
+    }
+    OtaParams p;
+    double fs = 48000, env = 0, pre = 1, K = 10, aA = 0, aR = 0, otaCeil = 1.6, otaBias = 0.04, bufCeil = 1.4, dryG = 0, outG = 1;
+    DCBlock dc[2]; Cascade<6> col[2]; Biquad tone[2]; Noise noise[2];
 };
 
 // ================================================================= harmonic analysis (CIRCUIT panel)

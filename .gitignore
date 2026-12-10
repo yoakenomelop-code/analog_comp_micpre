@@ -1,3 +1,5 @@
 build/
 out/
 .DS_Store
+tests/parity_js_out.bin
+tests/parity_cases.h

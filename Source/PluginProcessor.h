@@ -69,6 +69,10 @@ private:
     std::array<vr::Pre73, (size_t) vr::numSlots()> pre73;
     std::array<vr::Fet76, (size_t) vr::numSlots()> fet76;
     std::array<vr::Opto3A, (size_t) vr::numSlots()> opto3a;
+    std::array<vr::Tube610, (size_t) vr::numSlots()> tube610;
+    std::array<vr::Opto2A, (size_t) vr::numSlots()> opto2a;
+    std::array<vr::OtaComp, (size_t) vr::numSlots()> ota;
+    void prepareSlot (size_t s);
     std::array<int, (size_t) vr::numSlots()> lastType {};
     std::unique_ptr<juce::dsp::Oversampling<float>> os;
     juce::AudioBuffer<float> monoScratch;

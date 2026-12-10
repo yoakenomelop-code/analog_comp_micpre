@@ -6,8 +6,14 @@
 
 namespace vr
 {
-inline const char* typeKey (int t) { return t == kT73 ? "pre73" : t == kT76 ? "fet76" : t == kT3A ? "opto3a" : ""; }
-inline int typeFromKey (const juce::String& k) { return k == "pre73" ? kT73 : k == "fet76" ? kT76 : k == "opto3a" ? kT3A : kEmpty; }
+inline const char* typeKey (int t)
+{
+    return t == kT73 ? "pre73" : t == kT76 ? "fet76" : t == kT3A ? "opto3a" : t == kT610 ? "tube610" : t == kT2A ? "opto2a" : t == kOTA ? "otacomp" : "";
+}
+inline int typeFromKey (const juce::String& k)
+{
+    return k == "pre73" ? kT73 : k == "fet76" ? kT76 : k == "opto3a" ? kT3A : k == "tube610" ? kT610 : k == "opto2a" ? kT2A : k == "otacomp" ? kOTA : kEmpty;
+}
 
 class PresetBank
 {
@@ -42,10 +48,20 @@ public:
         static const K k76[] = { { "variant", id::f76Variant }, { "input", id::f76In }, { "output", id::f76Out }, { "attack", id::f76Atk },
             { "release", id::f76Rel }, { "ratio", id::f76Ratio }, { "analog", id::f76Analog }, { "fet", id::c76Fet }, { "inX", id::c76InX },
             { "out", id::c76Out }, { "bias", id::c76Bias }, { "headroom", id::c76Headroom }, { "detector", id::c76Detector }, { "iron", id::c76Iron },
-            { "age", id::c76Age }, { "noise", id::c76Noise } };
+            { "age", id::c76Age }, { "noise", id::c76Noise }, { "mode", id::f76Mode }, { "scHpf", id::f76ScHpf }, { "dry", id::f76Dry } };
         static const K k3a[] = { { "peak", id::o3Peak }, { "gain", id::o3Gain }, { "limit", id::o3Limit }, { "hf", id::o3Hf }, { "analog", id::o3Analog },
             { "cont", id::o3Cont }, { "scHz", id::o3ScHz }, { "cell", id::c3aCell }, { "amp", id::c3aAmp }, { "outX", id::c3aOutX },
             { "memory", id::c3aMemory }, { "headroom", id::c3aHeadroom }, { "iron", id::c3aIron }, { "age", id::c3aAge }, { "noise", id::c3aNoise } };
+        static const K k610[] = { { "variant", id::t6Variant }, { "input", id::t6Input }, { "imp", id::t6Imp }, { "gain", id::t6Gain }, { "level", id::t6Level },
+            { "lowFreq", id::t6LowF }, { "highFreq", id::t6HighF }, { "eqIn", id::t6EqIn }, { "phase", id::t6Phase }, { "output", id::t6Out },
+            { "analog", id::t6Analog }, { "tube", id::c6Tube }, { "inX", id::c6InX }, { "outX", id::c6OutX }, { "bias", id::c6Bias },
+            { "headroom", id::c6Headroom }, { "iron", id::c6Iron }, { "age", id::c6Age }, { "noise", id::c6Noise } };
+        static const K k2a[] = { { "variant", id::o2Variant }, { "peak", id::o2Peak }, { "gain", id::o2Gain }, { "limit", id::o2Limit }, { "rel", id::o2Fast },
+            { "emph", id::o2Emph }, { "dry", id::o2Dry }, { "analog", id::o2Analog }, { "cell", id::c2aCell }, { "tube", id::c2aTube }, { "outX", id::c2aOutX },
+            { "memory", id::c2aMemory }, { "bias", id::c2aBias }, { "headroom", id::c2aHeadroom }, { "iron", id::c2aIron }, { "age", id::c2aAge }, { "noise", id::c2aNoise } };
+        static const K kOt[] = { { "sens", id::otSens }, { "output", id::otOut }, { "attack", id::otFast }, { "tone", id::otTone }, { "dry", id::otDry },
+            { "analog", id::otAnalog }, { "ota", id::cotOta }, { "buf", id::cotBuf }, { "bias", id::cotBias }, { "headroom", id::cotHeadroom },
+            { "age", id::cotAge }, { "noise", id::cotNoise } };
         auto run = [&] (const K* ks, size_t n)
         {
             for (size_t i = 0; i < n; ++i)
@@ -63,6 +79,15 @@ public:
         }
         else if (type == kT76) run (k76, std::size (k76));
         else if (type == kT3A) run (k3a, std::size (k3a));
+        else if (type == kT610)
+        {
+            run (k610, std::size (k610));
+            // web stores shelf gains in dB; the plugin stores the step index
+            if (obj->hasProperty ("lowGain"))  out.push_back ({ id::t6LowG,  (float) spec::step610Index ((double) obj->getProperty ("lowGain")) });
+            if (obj->hasProperty ("highGain")) out.push_back ({ id::t6HighG, (float) spec::step610Index ((double) obj->getProperty ("highGain")) });
+        }
+        else if (type == kT2A) run (k2a, std::size (k2a));
+        else if (type == kOTA) run (kOt, std::size (kOt));
         return out;
     }
 

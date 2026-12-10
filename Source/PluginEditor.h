@@ -68,9 +68,9 @@ private:
     using Curve = std::array<double, NF>;
     struct SlotCurves
     {
-        int type = -1; bool on = false;
-        Pre73Params p; Fet76Params f; Opto3AParams o;
-        std::array<Curve, kNumBands> band {}; Curve eqTotal {}, analog {}, analogIfOn {}, sc {};
+        int type = -1; bool on = false, analogOn = false;
+        Pre73Params p; Fet76Params f; Opto3AParams o; Tube610Params t; Opto2AParams o2; OtaParams ot;
+        std::array<Curve, kNumBands> band {}; Curve eqTotal {}, analog {}, analogIfOn {}, sc {}, imp {}, tone {};
     };
     void compute (int slot, SlotCurves&);
     VintageRackProcessor& proc; HoverSink& sink; ParamReader reader;
@@ -105,7 +105,7 @@ public:
     void refresh();                    // recomputes only when the module's parameters changed
 private:
     VintageRackProcessor& proc; int slot, type; ParamReader reader { proc.state };
-    Pre73Params p73; Fet76Params p76; Opto3AParams p3a; bool valid = false;
+    Pre73Params p73; Fet76Params p76; Opto3AParams p3a; Tube610Params p610; Opto2AParams p2a; OtaParams pot; bool valid = false;
     Harmonics h100, h1k;
 };
 
@@ -123,7 +123,7 @@ public:
     virtual void tick() {}
     virtual void setGR (float) {}
     static constexpr int circuitH = 168;
-    static int heightFor (int type, bool open) { return (type == kT73 ? 156 : 150) + (open ? circuitH : 0); }
+    static int heightFor (int type, bool open) { return (type == kT73 || type == kT610 ? 156 : 150) + (open ? circuitH : 0); }
     void mouseEnter (const juce::MouseEvent&) override;
     void tickCircuit();
     const int slot, type;
@@ -179,8 +179,8 @@ public:
     void tick() override;
     void setGR (float v) override { dyn.gr = std::max (v, dyn.gr * 0.8f); }
 private:
-    Knob input, output, attack, release;
-    juce::TextButton ratio[5];
+    Knob input, output, attack, release, dry;
+    juce::TextButton ratio[6], mode[3], scHpf { "SC HPF" };
     DynDisplay dyn;
 };
 
@@ -196,6 +196,43 @@ private:
     juce::TextButton comp { "COMP" }, limit { "LIMIT" };
     DynDisplay dyn;
     bool lastCont = false;
+};
+class Tube610Panel : public ModulePanel
+{
+public:
+    Tube610Panel (::VintageRackEditor&, VintageRackProcessor&, HoverSink&, int slot);
+    void layoutControls (juce::Rectangle<int>) override;
+    void tick() override;
+private:
+    Knob gain, level, lowF, lowG, highF, highG, out;
+    juce::TextButton input[3], imp { "IMP" }, phase { juce::CharPointer_UTF8 ("\xc3\x98") }, eqIn { "EQ IN" };
+    int lastVariant = -1;
+};
+
+class Opto2APanel : public ModulePanel
+{
+public:
+    Opto2APanel (::VintageRackEditor&, VintageRackProcessor&, HoverSink&, int slot);
+    void layoutControls (juce::Rectangle<int>) override;
+    void tick() override;
+    void setGR (float v) override { dyn.gr = std::max (v, dyn.gr * 0.8f); }
+private:
+    Knob peak, gain, emph, dry;
+    juce::TextButton comp { "COMP" }, limit { "LIMIT" }, stock { "STOCK" }, fast { "FAST" };
+    DynDisplay dyn;
+};
+
+class OtaPanel : public ModulePanel
+{
+public:
+    OtaPanel (::VintageRackEditor&, VintageRackProcessor&, HoverSink&, int slot);
+    void layoutControls (juce::Rectangle<int>) override;
+    void tick() override;
+    void setGR (float v) override { dyn.gr = std::max (v, dyn.gr * 0.8f); }
+private:
+    Knob sens, output, tone, dry;
+    juce::TextButton normal { "NORMAL" }, fast { "FAST" };
+    DynDisplay dyn;
 };
 } // namespace vr::ui
 
@@ -228,8 +265,8 @@ private:
     std::vector<int> signature;
     std::array<bool, (size_t) vr::numSlots()> circuitOpen {};
     juce::ComboBox headerPreset;
-    juce::TextButton add73 { juce::String::fromUTF8 ("＋ Pre / EQ") }, add76 { juce::String::fromUTF8 ("＋ FET Comp") }, add3A { juce::String::fromUTF8 ("＋ Opto Leveler") },
-        allOn { juce::String::fromUTF8 ("ANALOG 全オン") }, allOff { juce::String::fromUTF8 ("ANALOG 全オフ") }, r20 { juce::String::fromUTF8 ("±20 dB") }, r6 { juce::String::fromUTF8 ("±6 dB") }, r2 { juce::String::fromUTF8 ("±2 dB") };
+    juce::ComboBox addBox;
+    juce::TextButton allOn { juce::String::fromUTF8 ("ANALOG 全オン") }, allOff { juce::String::fromUTF8 ("ANALOG 全オフ") }, r20 { juce::String::fromUTF8 ("±20 dB") }, r6 { juce::String::fromUTF8 ("±6 dB") }, r2 { juce::String::fromUTF8 ("±2 dB") };
     juce::String hint;
     int hlSlot = -1, hlBand = vr::ui::hlNone;
     float inLvl = 0, outLvl = 0;

@@ -15,6 +15,12 @@ juce::String hz (double f)
 }
 float textW (const juce::Font& f, const juce::String& t) { return juce::GlyphArrangement::getStringWidth (f, t); }
 juce::String sdb (double d) { return (d > 0 ? "+" : "") + juce::String (d, 1) + " dB"; }
+// a button explains itself in the hint line while hovered
+void hoverText (juce::Button& b, vr::ui::HoverSink& sink, int slot, int hl, std::function<juce::String()> text)
+{
+    b.onStateChange = [&b, &sink, slot, hl, text] { if (b.isOver()) sink.hover (slot, hl, text()); };
+}
+juce::String dryText (double v) { return v > 0 ? juce::String ((int) v) + " %" : juce::String ("OFF"); }
 constexpr int kW = 1100, kHeader = 48, kMap = 210, kHint = 26, kGap = 8, kMargin = 12;
 }
 
@@ -144,13 +150,16 @@ void FreqMap::compute (int s, SlotCurves& c)
     const double fs = 48000;
     const int t = reader.type (s);
     const bool on = reader.on (s);
-    Pre73Params p; Fet76Params f; Opto3AParams o;
+    Pre73Params p; Fet76Params f; Opto3AParams o; Tube610Params tp; Opto2AParams o2; OtaParams ot;
     if (t == kT73) p = reader.pre73 (s); else if (t == kT76) f = reader.fet76 (s); else if (t == kT3A) o = reader.opto3a (s);
-    if (t == c.type && on == c.on && p == c.p && f == c.f && o == c.o) return;
-    c.type = t; c.on = on; c.p = p; c.f = f; c.o = o;
+    else if (t == kT610) tp = reader.tube610 (s); else if (t == kT2A) o2 = reader.opto2a (s); else if (t == kOTA) ot = reader.ota (s);
+    if (t == c.type && on == c.on && p == c.p && f == c.f && o == c.o && tp == c.t && o2 == c.o2 && ot == c.ot) return;
+    c.type = t; c.on = on; c.p = p; c.f = f; c.o = o; c.t = tp; c.o2 = o2; c.ot = ot;
     auto fill = [&] (Curve& dst, const std::vector<Coefs>& secs) { for (int i = 0; i < NF; ++i) { double v = 0; for (auto& k : secs) v += magDb (k, fs, freqs[(size_t) i]); dst[(size_t) i] = v; } };
     for (auto& b : c.band) b.fill (0);
-    c.eqTotal.fill (0); c.analog.fill (0); c.analogIfOn.fill (0); c.sc.fill (0);
+    c.eqTotal.fill (0); c.analog.fill (0); c.analogIfOn.fill (0); c.sc.fill (0); c.imp.fill (0); c.tone.fill (0);
+    auto analogPair = [&] (auto q) { fill (c.analog, designAnalog (q, fs)); c.analogOn = q.analog; q.analog = true; fill (c.analogIfOn, designAnalog (q, fs)); };
+    c.analogOn = false;
     if (t == kT73)
     {
         const auto bands = design73 (p, fs);
@@ -159,20 +168,19 @@ void FreqMap::compute (int s, SlotCurves& c)
             fill (c.band[(size_t) b], bands[(size_t) b].secs);
             if (p.eqIn || b == kHPF || b == kLPF) for (int i = 0; i < NF; ++i) c.eqTotal[(size_t) i] += c.band[(size_t) b][(size_t) i];
         }
-        fill (c.analog, designAnalog (p, fs));
-        auto q = p; q.analog = true; fill (c.analogIfOn, designAnalog (q, fs));
+        analogPair (p);
     }
-    else if (t == kT76)
+    else if (t == kT76) analogPair (f);
+    else if (t == kT3A) { analogPair (o); fill (c.sc, { design3aSC (o, fs) }); }
+    else if (t == kT610)
     {
-        fill (c.analog, designAnalog (f, fs));
-        auto q = f; q.analog = true; fill (c.analogIfOn, designAnalog (q, fs));
+        const auto bands = design610 (tp, fs);
+        fill (c.imp, bands[k610Imp].secs); fill (c.band[kLow], bands[k610Low].secs); fill (c.band[kHigh], bands[k610High].secs);
+        for (int i = 0; i < NF; ++i) c.eqTotal[(size_t) i] = c.imp[(size_t) i] + (tp.eqIn ? c.band[kLow][(size_t) i] + c.band[kHigh][(size_t) i] : 0.0);
+        analogPair (tp);
     }
-    else if (t == kT3A)
-    {
-        fill (c.analog, designAnalog (o, fs));
-        auto q = o; q.analog = true; fill (c.analogIfOn, designAnalog (q, fs));
-        fill (c.sc, { design3aSC (o, fs) });
-    }
+    else if (t == kT2A) { analogPair (o2); fill (c.sc, { design2aSC (o2, fs) }); }
+    else if (t == kOTA) { analogPair (ot); fill (c.tone, { designTone (ot, fs) }); c.eqTotal = c.tone; }
 }
 
 void FreqMap::tick()
@@ -209,8 +217,11 @@ void FreqMap::paint (juce::Graphics& g)
     struct Leg { juce::String t; juce::Colour c; int style; };
     std::vector<Leg> legs;
     if (hasType (kT73)) for (auto& l : { Leg { "HPF", col::hpf, 0 }, Leg { "LOW", col::low, 0 }, Leg { "MID", col::mid, 0 }, Leg { "HIGH", col::high, 0 }, Leg { "LPF", col::lpf, 0 } }) legs.push_back (l);
+    else if (hasType (kT610)) for (auto& l : { Leg { "LOW", col::low, 0 }, Leg { "HIGH", col::high, 0 } }) legs.push_back (l);
+    else if (hasType (kOTA)) legs.push_back ({ "TONE", col::high, 0 });
+    if (hasType (kT610)) legs.push_back ({ J ("入力負荷"), col::gain, 0 });
     legs.push_back ({ J ("ANALOG 特性"), col::analog, 1 });
-    if (hasType (kT3A)) legs.push_back ({ J ("Opto 検出感度"), col::sc, 1 });
+    if (hasType (kT3A) || hasType (kT2A)) legs.push_back ({ J ("Opto 検出感度"), col::sc, 1 });
     legs.push_back ({ J ("全体の特性"), juce::Colours::white, 0 });
     legs.push_back ({ J ("出力スペクトル"), juce::Colour (0xff5b6474), 0 });
     float lx = 170; g.setFont (font (12.f));
@@ -250,7 +261,13 @@ void FreqMap::paint (juce::Graphics& g)
 
     static const juce::Colour bc[kNumBands] = { col::hpf, col::low, col::mid, col::high, col::lpf };
     Curve total {}, analogSum {}; bool anyAnalog = false;
-    int n73 = 0; for (auto& c : slots) if (c.type == kT73) ++n73;
+    int n73 = 0, n610 = 0; for (auto& c : slots) { if (c.type == kT73) ++n73; if (c.type == kT610) ++n610; }
+    auto drawBand = [&] (const Curve& arr, juce::Colour colr, bool active, bool lit, bool dim)
+    {
+        if (std::all_of (arr.begin(), arr.end(), [] (double v) { return std::abs (v) < 0.05; })) return;
+        g.setColour (colr.withAlpha (active ? (lit ? 0.45f : dim ? 0.06f : 0.14f) : 0.04f)); g.fillPath (fillOf (arr));
+        g.setColour (colr.withAlpha (active ? (lit ? 1.f : dim ? 0.3f : 0.7f) : 0.2f)); g.strokePath (pathOf (arr), juce::PathStrokeType (lit ? 2.5f : 1.5f));
+    };
     struct Mark { int band; double f; juce::String name; int slot; };
     std::vector<Mark> marks;
     for (int s = 0; s < numSlots(); ++s)
@@ -258,7 +275,7 @@ void FreqMap::paint (juce::Graphics& g)
         auto& c = slots[(size_t) s];
         if (c.type == kEmpty) continue;
         if (c.on) for (int i = 0; i < NF; ++i) { total[(size_t) i] += c.analog[(size_t) i] + c.eqTotal[(size_t) i]; analogSum[(size_t) i] += c.analog[(size_t) i]; }
-        if (c.on && (c.type == kT73 ? c.p.analog : c.type == kT76 ? c.f.analog : c.o.analog)) anyAnalog = true;
+        if (c.on && c.analogOn) anyAnalog = true;
         if (c.type == kT73)
         {
             for (int b = 0; b < kNumBands; ++b)
@@ -275,12 +292,29 @@ void FreqMap::paint (juce::Graphics& g)
             static const char* nm[] = { "HPF", "LOW", "MID", "HIGH", "LPF" };
             if (c.on) for (int b = 0; b < kNumBands; ++b) if (fr[b] > 0) marks.push_back ({ b, fr[b], juce::String (nm[b]) + suffix, s });
         }
-        if (c.type == kT3A && (c.o.hf > 0 || (hlSlot == s && hl == hlSC)))
+        if (c.type == kT610)
+        {
+            for (int b : { (int) kLow, (int) kHigh })
+            {
+                const bool lit = hlSlot == s && hl == b;
+                drawBand (c.band[(size_t) b], bc[b], c.on && c.t.eqIn, lit, hl != hlNone && ! lit);
+            }
+            const bool litI = hlSlot == s && hl == hlGain;
+            drawBand (c.imp, col::gain, c.on, litI, hl != hlNone && ! litI);
+            const juce::String suffix = n610 > 1 ? juce::String::fromUTF8 ("·") + juce::String (s + 1) : juce::String();
+            if (c.on && c.t.eqIn) { marks.push_back ({ kLow, c.t.lowHz(), "LOW" + suffix, s }); marks.push_back ({ kHigh, c.t.highHz(), "HIGH" + suffix, s }); }
+        }
+        if (c.type == kOTA)
+        {
+            const bool lit = hlSlot == s && hl == hlHigh;
+            drawBand (c.tone, col::high, c.on, lit, hl != hlNone && ! lit);
+        }
+        if ((c.type == kT3A && (c.o.hf > 0 || (hlSlot == s && hl == hlSC))) || (c.type == kT2A && (c.o2.emph > 0 || (hlSlot == s && hl == hlSC))))
         {
             const bool lit = hlSlot == s && hl == hlSC;
             g.setColour (col::sc.withAlpha (c.on ? (hl != hlNone && ! lit ? 0.35f : 1.f) : 0.3f));
             g.fillPath (dashed (pathOf (c.sc), lit ? 2.5f : 1.5f, { 6, 4 }));
-            if (lit) { g.setFont (font (12.f, true)); g.drawText (juce::String (s + 1) + J (" 番 Opto の検出回路の感度"), (int) xOf (3000), (int) yOf (c.sc[NF - 1]) - 22, 220, 16, juce::Justification::left); }
+            if (lit) { g.setFont (font (12.f, true)); g.drawText (juce::String (s + 1) + J (" 番 ") + typeTitle (c.type) + J (" の検出回路の感度"), (int) xOf (2500), (int) yOf (c.sc[NF - 1]) - 22, 260, 16, juce::Justification::left); }
         }
     }
     // analog: the highlighted module alone (filled), otherwise the sum of all modules
@@ -290,7 +324,7 @@ void FreqMap::paint (juce::Graphics& g)
         auto& c = slots[(size_t) hlSlot];
         g.setColour (col::analog.withAlpha (0.3f)); g.fillPath (fillOf (c.analogIfOn));
         g.setColour (col::analog); g.fillPath (dashed (pathOf (c.analogIfOn), 2.5f, { 8, 3, 2, 3 }));
-        const bool isOn = c.type == kT73 ? c.p.analog : c.type == kT76 ? c.f.analog : c.o.analog;
+        const bool isOn = c.analogOn;
         g.setFont (font (12.f, true));
         g.drawText (juce::String (hlSlot + 1) + J (" 番 ") + typeTitle (c.type) + J (" のアナログ特性") + (isOn ? juce::String() : J ("（現在オフ：オンにした場合）")),
                     (int) r.getX() + 8, (int) r.getY() + 3, 520, 16, juce::Justification::left);
@@ -329,13 +363,21 @@ void FreqMap::mouseMove (const juce::MouseEvent& e)
     for (int s = 0; s < numSlots(); ++s)
     {
         auto& c = slots[(size_t) s];
-        if (c.type != kT73 || ! c.on) continue;
-        const double fr[] = { c.p.hpfHz(), c.p.lowHz(), c.p.midHz(), c.p.highHz(), c.p.lpfHz() };
-        for (int b = 0; b < kNumBands; ++b) if (fr[b] > 0) { const double d = std::abs (std::log (f / fr[b])); if (d < bd) { bd = d; bs = s; bb = b; } }
+        if (! c.on) continue;
+        if (c.type == kT73)
+        {
+            const double fr[] = { c.p.hpfHz(), c.p.lowHz(), c.p.midHz(), c.p.highHz(), c.p.lpfHz() };
+            for (int b = 0; b < kNumBands; ++b) if (fr[b] > 0) { const double d = std::abs (std::log (f / fr[b])); if (d < bd) { bd = d; bs = s; bb = b; } }
+        }
+        else if (c.type == kT610 && c.t.eqIn)
+        {
+            for (int b : { (int) kLow, (int) kHigh }) { const double d = std::abs (std::log (f / (b == kLow ? c.t.lowHz() : c.t.highHz()))); if (d < bd) { bd = d; bs = s; bb = b; } }
+        }
     }
     if (bs < 0) return;
     static const char* names[] = { "HPF つまみ", "LOW の FREQ / GAIN", "MID の FREQ / GAIN", "HIGH の FREQ / GAIN", "LPF つまみ（Classic+）" };
-    sink.hover (bs, bb, (f >= 1000 ? juce::String (f / 1000, 2) + " kHz" : juce::String ((int) f) + " Hz") + J (" 付近を動かすのは → ") + juce::String (bs + 1) + J (" 番の Pre / EQ の ") + J (names[bb]));
+    sink.hover (bs, bb, (f >= 1000 ? juce::String (f / 1000, 2) + " kHz" : juce::String ((int) f) + " Hz") + J (" 付近を動かすのは → ") + juce::String (bs + 1) + J (" 番の ")
+                + typeTitle (slots[(size_t) bs].type) + J (" の ") + J (names[bb]));
 }
 void FreqMap::mouseExit (const juce::MouseEvent&) { sink.hover (-1, hlNone, {}); }
 
@@ -352,12 +394,15 @@ void DynDisplay::paint (juce::Graphics& g)
     for (double d = lo; d <= hi; d += 12) { g.drawVerticalLine ((int) X (d), c.getY(), c.getBottom()); g.drawHorizontalLine ((int) Y (d), c.getX(), c.getRight()); }
     { juce::Path dl; dl.startNewSubPath (X (lo), Y (lo)); dl.lineTo (X (hi), Y (hi)); juce::Path d; const float pat[] = { 4, 4 }; juce::PathStrokeType (1.f).createDashedStroke (d, dl, pat, 2); g.fillPath (d); }
     juce::Path curve;
-    vr::Fet76 f; vr::Opto3A o;
-    if (type == kT76) { f.prepare (48000); f.setParams (reader.fet76 (slot)); } else { o.prepare (48000); o.setParams (reader.opto3a (slot)); }
+    vr::Fet76 f; vr::Opto3A o; vr::Opto2A o2; vr::OtaComp ot;
+    if (type == kT76) { f.prepare (48000); f.setParams (reader.fet76 (slot)); }
+    else if (type == kT3A) { o.prepare (48000); o.setParams (reader.opto3a (slot)); }
+    else if (type == kT2A) { o2.prepare (48000); o2.setParams (reader.opto2a (slot)); }
+    else { ot.prepare (48000); ot.setParams (reader.ota (slot)); }
     for (int i = 0; i <= 96; ++i)
     {
         const double xin = lo + i / 96.0 * (hi - lo);
-        const double out = type == kT76 ? xin - f.gain (xin + f.inputDb()) : xin - o.gain (xin + o.scDriveDb());
+        const double out = type == kT76 ? f.curve (xin) : type == kT3A ? o.curve (xin) : type == kT2A ? o2.curve (xin) : ot.curve (xin);
         const juce::Point<float> pt (X (xin), Y (juce::jlimit (lo, hi, out)));
         i ? curve.lineTo (pt) : curve.startNewSubPath (pt);
     }
@@ -389,14 +434,33 @@ const char* compDesc (int type, int which, int idx)
         { "標準の光学セル", "古いセル。反応が遅く、リリースが長くなる", "改造の高速セル。反応が速く、リリースも短い" },
         { "オリジナルのディスクリート回路。中域が前に出る", "後期の IC 回路。クリーン", "" },
         { "オリジナルの出力トランス", "現行の出力トランス", "トランスなし" } };
+    static const char* d610[3][3] = {
+        { "NOS の 12AX7。偶数倍音が豊かで太い", "現行の 12AX7。標準的な倍音", "低ゲイン管 5751。歪みにくく素直" },
+        { "ヴィンテージ入力トランス。低域に厚みがあり、押すと豊かに歪む", "現行の入力トランス。控えめ", "トランスなし。クセも歪みもほぼなし" },
+        { "ヴィンテージ出力トランス。高域が少し丸い", "現行の出力トランス", "トランスなし" } };
+    static const char* d2a[3][3] = {
+        { "新品の T4 セル", "古いセル。反応が遅く、リリースが長くなる", "改造の高速セル。反応が速く、リリースも短い" },
+        { "オリジナルの真空管構成。中域に張りがあり倍音が豊か", "現行の真空管。やや控えめ", "ソリッドステート出力に改造。クリーン" },
+        { "オリジナルの出力トランス。低域が太く高域が丸い", "現行の出力トランス", "トランスなし" } };
+    static const char* dOt[2][3] = {
+        { "ヴィンテージの OTA。荒めでノイズ多め", "後期の OTA。標準的", "現代の OTA。クリーンで静か" },
+        { "オリジナルのトランジスタ出力。中域が前に出て高域が丸い", "オペアンプ出力。明るくクリーン", "" } };
     which = juce::jlimit (0, 2, which);
     if (type == kT73) return d73[which][juce::jlimit (0, 3, idx)];
     if (type == kT76) return d76[which][juce::jlimit (0, 4, idx)];
+    if (type == kT610) return d610[which][juce::jlimit (0, 2, idx)];
+    if (type == kT2A) return d2a[which][juce::jlimit (0, 2, idx)];
+    if (type == kOTA) return dOt[juce::jlimit (0, 1, which)][juce::jlimit (0, 2, idx)];
     return d3a[which][juce::jlimit (0, 2, idx)];
 }
-const char* knobDesc (const juce::String& key)
+const char* knobDesc (const juce::String& key, int type)
 {
+    const bool tube = type == kT610 || type == kT2A;
+    if (key == "bias" && tube) return "BIAS：真空管のバイアス。プラスで偶数倍音（太さ・甘さ）が増え、マイナスで減ります";
+    if (key == "bias" && type == kOTA) return "BIAS：OTA のオフセット。プラスで偶数倍音が増え、マイナスで減ります";
     if (key == "bias") return "BIAS：トランジスタのバイアス。プラスで偶数倍音（太さ・甘さ）が増え、マイナスで減ります";
+    if (key == "headroom" && tube) return "HEADROOM：B+ 電圧（180〜300 V）。下げるほど早く飽和して歪みやすくなります";
+    if (key == "headroom" && type == kOTA) return "HEADROOM：電源電圧（6.8〜11.3 V、9 V 標準）。電池が弱ったように下げると、早く歪んで潰れます";
     if (key == "headroom") return "HEADROOM：電源電圧（18〜30 V）。下げるほど早く飽和して歪みやすくなります";
     if (key == "iron") return "IRON：トランス鉄心の飽和量（0〜200 %）。低域ほど強く歪みます。0 % でトランスの歪みなし";
     if (key == "age") return "AGE：経年劣化・部品の個体差。高域がくすみ、歪みとノイズが増え、左右の EQ 周波数が少しずれます";
@@ -412,7 +476,10 @@ void HarmDisplay::refresh()
     bool changed = ! valid;
     if (type == kT73) { auto p = reader.pre73 (slot); changed |= p != p73; p73 = p; }
     else if (type == kT76) { auto p = reader.fet76 (slot); changed |= p != p76; p76 = p; }
-    else { auto p = reader.opto3a (slot); changed |= p != p3a; p3a = p; }
+    else if (type == kT3A) { auto p = reader.opto3a (slot); changed |= p != p3a; p3a = p; }
+    else if (type == kT610) { auto p = reader.tube610 (slot); changed |= p != p610; p610 = p; }
+    else if (type == kT2A) { auto p = reader.opto2a (slot); changed |= p != p2a; p2a = p; }
+    else { auto p = reader.ota (slot); changed |= p != pot; pot = p; }
     if (! changed) return;
     valid = true;
     for (int k = 0; k < 2; ++k)
@@ -421,7 +488,10 @@ void HarmDisplay::refresh()
         auto& h = k ? h1k : h100;
         if (type == kT73) h = measureHarmonics<Pre73> (p73, 48000, f, -12);
         else if (type == kT76) h = measureHarmonics<Fet76> (p76, 48000, f, -12);
-        else h = measureHarmonics<Opto3A> (p3a, 48000, f, -12);
+        else if (type == kT3A) h = measureHarmonics<Opto3A> (p3a, 48000, f, -12);
+        else if (type == kT610) h = measureHarmonics<Tube610> (p610, 48000, f, -12);
+        else if (type == kT2A) h = measureHarmonics<Opto2A> (p2a, 48000, f, -12);
+        else h = measureHarmonics<OtaComp> (pot, 48000, f, -12);
     }
     repaint();
 }
@@ -518,7 +588,7 @@ void ModulePanel::buildCircuit()
         for (auto& x : circuit::out76) cBox[2].addItem (x.name, cBox[2].getNumItems() + 1);
         kd = { { c76Bias, "bias", "Bias" }, { c76Headroom, "headroom", "Headroom" }, { c76Detector, "detector", "Detector" }, { c76Iron, "iron", "Iron" }, { c76Age, "age", "Age" }, { c76Noise, "noise", "Noise" } };
     }
-    else
+    else if (type == kT3A)
     {
         cSuffix = { c3aCell, c3aAmp, c3aOutX }; cLabel = { J ("光学セル"), J ("出力アンプ"), J ("出力トランス") };
         for (auto& x : circuit::cell3a) cBox[0].addItem (x.name, cBox[0].getNumItems() + 1);
@@ -526,8 +596,32 @@ void ModulePanel::buildCircuit()
         for (auto& x : circuit::out3a) cBox[2].addItem (x.name, cBox[2].getNumItems() + 1);
         kd = { { c3aMemory, "memory", "Memory" }, { c3aHeadroom, "headroom", "Headroom" }, { c3aIron, "iron", "Iron" }, { c3aAge, "age", "Age" }, { c3aNoise, "noise", "Noise" } };
     }
+    else if (type == kT610)
+    {
+        cSuffix = { c6Tube, c6InX, c6OutX }; cLabel = { J ("真空管"), J ("入力トランス"), J ("出力トランス") };
+        for (auto& x : circuit::tube610) cBox[0].addItem (x.name, cBox[0].getNumItems() + 1);
+        for (auto& x : circuit::in610) cBox[1].addItem (x.name, cBox[1].getNumItems() + 1);
+        for (auto& x : circuit::out610) cBox[2].addItem (x.name, cBox[2].getNumItems() + 1);
+        kd = { { c6Bias, "bias", "Bias" }, { c6Headroom, "headroom", "Headroom" }, { c6Iron, "iron", "Iron" }, { c6Age, "age", "Age" }, { c6Noise, "noise", "Noise" } };
+    }
+    else if (type == kT2A)
+    {
+        cSuffix = { c2aCell, c2aTube, c2aOutX }; cLabel = { J ("光学セル"), J ("真空管"), J ("出力トランス") };
+        for (auto& x : circuit::cell2a) cBox[0].addItem (x.name, cBox[0].getNumItems() + 1);
+        for (auto& x : circuit::tube2a) cBox[1].addItem (x.name, cBox[1].getNumItems() + 1);
+        for (auto& x : circuit::out2a) cBox[2].addItem (x.name, cBox[2].getNumItems() + 1);
+        kd = { { c2aMemory, "memory", "Memory" }, { c2aBias, "bias", "Bias" }, { c2aHeadroom, "headroom", "Headroom" }, { c2aIron, "iron", "Iron" }, { c2aAge, "age", "Age" }, { c2aNoise, "noise", "Noise" } };
+    }
+    else
+    {
+        cSuffix = { cotOta, cotBuf, nullptr }; cLabel = { "OTA", J ("出力バッファ"), {} };
+        for (auto& x : circuit::ota) cBox[0].addItem (x.name, cBox[0].getNumItems() + 1);
+        for (auto& x : circuit::otaBuf) cBox[1].addItem (x.name, cBox[1].getNumItems() + 1);
+        kd = { { cotBias, "bias", "Bias" }, { cotHeadroom, "headroom", "Headroom" }, { cotAge, "age", "Age" }, { cotNoise, "noise", "Noise" } };
+    }
     for (size_t k = 0; k < 3; ++k)
     {
+        if (cSuffix[k] == nullptr) continue;
         addChildComponent (cBox[k]);
         cAtts.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.state, pid (cSuffix[k]), cBox[k]));
         cBox[k].addMouseListener (this, false);
@@ -537,9 +631,12 @@ void ModulePanel::buildCircuit()
         auto k = std::make_unique<Knob> (d.caption, slot, hlAnalog, sink);
         k->attach (proc.state, pid (d.suffix));
         const juce::String key (d.key);
-        k->format = [key] (double v)
+        const int ty = type;
+        k->format = [key, ty] (double v)
         {
             if (key == "bias") return (v > 0 ? "+" : "") + juce::String ((int) v);
+            if (key == "headroom" && (ty == kT610 || ty == kT2A)) return juce::String ((int) std::lround (v * 10)) + " V";   // B+
+            if (key == "headroom" && ty == kOTA) return juce::String (v / 24 * 9, 1) + " V";                                // 9 V pedal
             if (key == "headroom") return juce::String (v, 1) + " V";
             if (key == "iron") return juce::String ((int) v) + " %";
             if (key == "age") return v > 0 ? juce::String ((int) v) + " %" : juce::String ("NEW");
@@ -547,7 +644,7 @@ void ModulePanel::buildCircuit()
             return juce::String ((int) v);
         };
         auto* kp = k.get();
-        k->describe = [key, kp] { return J (knobDesc (key)) + J ("（現在 ") + kp->format (kp->slider.getValue()) + J ("）"); };
+        k->describe = [key, kp, ty] { return J (knobDesc (key, ty)) + J ("（現在 ") + kp->format (kp->slider.getValue()) + J ("）"); };
         addChildComponent (*k);
         cKnobs.push_back (std::move (k));
     }
@@ -557,7 +654,7 @@ void ModulePanel::buildCircuit()
     circuitReset.onClick = [this]
     {
         for (auto& b : cBox) juce::ignoreUnused (b);
-        for (size_t k = 0; k < 3; ++k) if (auto* prm = proc.state.getParameter (pid (cSuffix[k]))) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->getDefaultValue()); prm->endChangeGesture(); }
+        for (size_t k = 0; k < 3; ++k) if (cSuffix[k] != nullptr) if (auto* prm = proc.state.getParameter (pid (cSuffix[k]))) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->getDefaultValue()); prm->endChangeGesture(); }
         for (auto& k : cKnobs) k->slider.setValue (k->slider.getDoubleClickReturnValue(), juce::sendNotificationSync);
         sink.hover (slot, hlAnalog, J ("回路を初期値に戻しました"));
     };
@@ -566,7 +663,7 @@ void ModulePanel::layoutCircuit (juce::Rectangle<int> a)
 {
     circuitArea = a;
     const bool open = circuitOpen();
-    for (auto& b : cBox) b.setVisible (open);
+    for (size_t k = 0; k < 3; ++k) cBox[k].setVisible (open && cSuffix[k] != nullptr);
     for (auto& k : cKnobs) k->setVisible (open);
     harm->setVisible (open); circuitReset.setVisible (open);
     if (! open) return;
@@ -595,7 +692,7 @@ void ModulePanel::tickCircuit()
         cBox[2].changeItemText (1, stdName (circuit::out76[q.outIdx()].name));
         for (auto& b : cBox) if (b.getSelectedId() == 1) b.setText (b.getItemText (0), juce::dontSendNotification);
     }
-    const bool analog = rd.b (slot, type == kT73 ? id::p73Analog : type == kT76 ? id::f76Analog : id::o3Analog);
+    const bool analog = rd.b (slot, rd.analogId (type));
     for (auto& b : cBox) b.setAlpha (analog ? 1.f : 0.4f);
     for (auto& k : cKnobs) k->setAlpha (analog ? 1.f : 0.4f);
     harm->refresh();
@@ -627,7 +724,10 @@ void ModulePanel::addHeaderToggles (const char* analogSuffix, const char* contSu
               : v == 2 ? J ("Late：5 kHz 付近が明るく（+0.6 dB）、倍音少なめでクリーン寄り")
                        : J ("Low-noise：3 kHz にわずかな張り、15 kHz〜 −0.6 dB。標準的な倍音");
         }
-        else d = J ("ソリッドステート回路：2.2 kHz 付近が前に出て（+0.8 dB）、80 Hz 以下と 14 kHz 以上がわずかに控えめ。軽い倍音");
+        else if (type == kT3A) d = J ("ソリッドステート回路：2.2 kHz 付近が前に出て（+0.8 dB）、80 Hz 以下と 14 kHz 以上がわずかに控えめ。軽い倍音");
+        else if (type == kT610) d = J ("真空管 2 段＋入出力トランス：80 Hz 付近にわずかな厚み、15 kHz 以上がなだらかに下がり、偶数倍音が豊か。GAIN と LEVEL で歪み方が変わります");
+        else if (type == kT2A) d = J ("真空管の出力段＋トランス：90 Hz 以下がわずかに太く（+0.4 dB）、2.8 kHz に軽い張り、13 kHz 以上が丸い。温かい倍音");
+        else d = J ("ペダルの回路：OTA の軽い歪み、900 Hz 付近が少し前に出て 6 kHz 以上が丸い。SENS を上げるほどヒスノイズも増えます");
         return (on ? J ("ANALOG オン：") : J ("ANALOG オフ（クリーン）。オンにすると → ")) + d;
     };
     analogBtn.onStateChange = [this, desc] { if (analogBtn.isOver()) sink.hover (slot, hlAnalog, desc()); else if (editor.highlightBand() == hlAnalog) sink.hover (-1, hlNone, {}); };
@@ -847,7 +947,7 @@ void Pre73Panel::layoutControls (juce::Rectangle<int> row)
 // ============================================================================ Fet76Panel
 Fet76Panel::Fet76Panel (::VintageRackEditor& e, VintageRackProcessor& p, HoverSink& s, int sl)
     : ModulePanel (e, p, s, sl, kT76, J ("FET ピークリミッター")),
-      input ("Input", sl, hlDyn, s), output ("Output", sl, hlDyn, s), attack ("Attack", sl, hlDyn, s), release ("Release", sl, hlDyn, s), dyn (p, sl, kT76)
+      input ("Input", sl, hlDyn, s), output ("Output", sl, hlDyn, s), attack ("Attack", sl, hlDyn, s), release ("Release", sl, hlDyn, s), dry ("Dry", sl, hlDyn, s), dyn (p, sl, kT76)
 {
     using namespace id;
     variant.addItemList ({ "Early (Blue)", "Low-noise (Black)", "Late (Silver)" }, 1); addAndMakeVisible (variant);
@@ -863,31 +963,53 @@ Fet76Panel::Fet76Panel (::VintageRackEditor& e, VintageRackProcessor& p, HoverSi
     attack.describe = [this, atkUs] { return J ("ATTACK：7 が最速（20 µs）、1 が最遅（800 µs）。現在 ") + juce::String (atkUs (attack.slider.getValue())) + J (" µs"); };
     release.attach (p.state, pid (f76Rel)); release.format = [relMs] (double v) { return juce::String (relMs (v)) + " ms"; };
     release.describe = [this, relMs] { return J ("RELEASE：7 が最速（50 ms）、1 が最遅（1.1 s）。現在 ") + juce::String (relMs (release.slider.getValue())) + " ms"; };
-    for (auto* k : { &input, &output, &attack, &release }) addAndMakeVisible (*k);
-    static const char* names[] = { "4:1", "8:1", "12:1", "20:1", "ALL" };
-    for (int i = 0; i < 5; ++i)
+    dry.attach (p.state, pid (f76Dry)); dry.format = dryText;
+    dry.describe = [this] { return J ("DRY：原音を混ぜるパラレル・コンプ。100 % で原音を等倍でミックス（圧縮音の音量は OUTPUT）。現在 ") + dryText (dry.slider.getValue()); };
+    for (auto* k : { &input, &output, &attack, &release, &dry }) addAndMakeVisible (*k);
+    static const char* names[] = { "4:1", "8:1", "12:1", "20:1", "ALL", "OFF" };
+    for (int i = 0; i < 6; ++i)
     {
         ratio[i].setButtonText (names[i]); addAndMakeVisible (ratio[i]);
         ratio[i].onClick = [this, i] { auto* prm = proc.state.getParameter (pid (id::f76Ratio)); prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 ((float) i)); prm->endChangeGesture(); tick(); };
     }
-    ratio[4].setTooltip (J ("全ボタン押し：過圧縮でアグレッシブな歪み"));
+    hoverText (ratio[4], s, sl, hlDyn, [] { return J ("ALL：全ボタン押し。過圧縮でアグレッシブな歪み"); });
+    hoverText (ratio[5], s, sl, hlDyn, [] { return J ("OFF：圧縮せず、回路（トランス・アンプ）の色付けだけを加えます"); });
+    static const char* modes[] = { "SINGLE", "DUAL", "SUSTAIN" };
+    static const char* modeDesc[] = { "SINGLE：1 台の FET コンプ",
+        "DUAL：2 台を直列に。どちらも同じつまみで動き、押し込んだ歪みと密度が加わります（2 台目の INPUT は −12 dB）",
+        "SUSTAIN：速いリリースの 20:1 から、なめらかな 4:1 へ直列に。ギターの長いサステインに" };
+    for (int i = 0; i < 3; ++i)
+    {
+        mode[i].setButtonText (modes[i]); addAndMakeVisible (mode[i]);
+        mode[i].onClick = [this, i] { auto* prm = proc.state.getParameter (pid (id::f76Mode)); prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 ((float) i)); prm->endChangeGesture(); tick(); };
+        hoverText (mode[i], s, sl, hlDyn, [i] { return J (modeDesc[i]); });
+    }
+    toggle (scHpf, f76ScHpf);
+    hoverText (scHpf, s, sl, hlDyn, [] { return J ("SC HPF：検出回路だけ 100 Hz 以下をカット。ベースやキックで過剰に潰れるのを防ぎます（音そのものの EQ は変わりません）"); });
     addAndMakeVisible (dyn);
     tick();
 }
 void Fet76Panel::tick()
 {
-    const int r = ParamReader (proc.state).i (slot, id::f76Ratio);
-    for (int i = 0; i < 5; ++i) ratio[i].setToggleState (i == r, juce::dontSendNotification);
+    ParamReader rd (proc.state);
+    const int r = rd.i (slot, id::f76Ratio), m = rd.i (slot, id::f76Mode);
+    for (int i = 0; i < 6; ++i) ratio[i].setToggleState (i == r, juce::dontSendNotification);
+    for (int i = 0; i < 3; ++i) mode[i].setToggleState (i == m, juce::dontSendNotification);
     dyn.repaint();
 }
 void Fet76Panel::layoutControls (juce::Rectangle<int> row)
 {
-    const int kw = 70, kh = 86;
+    const int kw = 66, kh = 86;
     row = row.withHeight (kh + 12);
     auto g = placeGroup (row, kw * 2 + 8, "", hlNone); input.setBounds (g.removeFromLeft (kw).withHeight (kh)); output.setBounds (g.removeFromLeft (kw).withHeight (kh));
     g = placeGroup (row, kw * 2 + 8, "", hlNone); attack.setBounds (g.removeFromLeft (kw).withHeight (kh)); release.setBounds (g.removeFromLeft (kw).withHeight (kh));
     g = placeGroup (row, 186, "RATIO", hlNone);
-    for (int i = 0; i < 5; ++i) ratio[i].setBounds (g.getX() + (i % 3) * 60, g.getY() + 8 + (i / 3) * 34, 56, 28);
+    const int order[] = { 5, 0, 1, 2, 3, 4 };   // OFF 4 8 / 12 20 ALL
+    for (int k = 0; k < 6; ++k) ratio[order[k]].setBounds (g.getX() + (k % 3) * 60, g.getY() + 8 + (k / 3) * 34, 56, 28);
+    g = placeGroup (row, 86, "MODE", hlNone);
+    for (int i = 0; i < 3; ++i) mode[i].setBounds (g.getX() + 2, g.getY() + 2 + i * 29, 74, 25);
+    g = placeGroup (row, kw + 70, "", hlNone);
+    dry.setBounds (g.removeFromLeft (kw).withHeight (kh)); scHpf.setBounds (g.getX() + 2, g.getY() + 30, 58, 26);
     dyn.setBounds (row.removeFromRight (260).withHeight (kh + 12));
 }
 
@@ -937,13 +1059,174 @@ void Opto3APanel::layoutControls (juce::Rectangle<int> row)
     dyn.setBounds (row.removeFromRight (260).withHeight (kh + 12));
 }
 
+// ============================================================================ Tube610Panel
+Tube610Panel::Tube610Panel (::VintageRackEditor& e, VintageRackProcessor& p, HoverSink& s, int sl)
+    : ModulePanel (e, p, s, sl, kT610, J ("真空管マイクプリ＋シェルビング EQ")),
+      gain ("Gain", sl, hlGain, s), level ("Level", sl, hlGain, s), lowF ("Freq", sl, hlLow, s), lowG ("Gain", sl, hlLow, s),
+      highF ("Freq", sl, hlHigh, s), highG ("Gain", sl, hlHigh, s), out ("Output", sl, hlNone, s)
+{
+    using namespace id;
+    variant.addItemList ({ "Console (100 Hz / 10 kHz)", "Deluxe (3-point shelves)" }, 1); addAndMakeVisible (variant);
+    variantAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.state, pid (t6Variant), variant);
+    addHeaderToggles (t6Analog, nullptr);
+    auto P = [&p, sl] { return ParamReader (p.state).tube610 (sl); };
+    gain.attach (p.state, pid (t6Gain));
+    gain.format = [P] (double v) { const auto q = P(); const int d = (int) spec::gain610[(size_t) juce::jlimit (0, 4, (int) std::lround (v))] + (q.input == 0 ? 50 : 0); return (d > 0 ? "+" : "") + juce::String (d) + " dB"; };
+    gain.describe = [P] { const auto q = P(); return J ("GAIN：1 段目の真空管の増幅量（5 dB ステップ）。") + (q.analog ? J ("上げて LEVEL を下げると、1 段目が歪んだ太い音に。") : J ("ANALOG オフのため倍音は加わりません。"))
+                                              + (q.input == 0 ? J ("MIC は真空管のゲインが +30 dB 加わり、より歪みやすくなります") : juce::String()); };
+    level.attach (p.state, pid (t6Level)); level.format = [] (double v) { return juce::String (v, 1); };
+    level.describe = [this] { return J ("LEVEL：2 段目の真空管と出力トランスに送る量（7 で等倍、10 で +12 dB）。上げるほど 2 段目が歪みます。現在 ") + sdb (spec::levelDb610 (level.slider.getValue())); };
+    lowF.attach (p.state, pid (t6LowF)); lowF.format = [P] (double) { return hz (P().lowHz()); };
+    lowF.describe = [P] { return J ("LOW FREQ（Deluxe）：低域シェルフを 70 / 100 / 200 Hz から選択（Console は 100 Hz 固定）。現在 ") + hz (P().lowHz()); };
+    lowG.attach (p.state, pid (t6LowG)); lowG.format = [] (double v) { return sdb (spec::steps610[(size_t) juce::jlimit (0, 10, (int) std::lround (v))]); };
+    lowG.describe = [P] { const auto q = P(); return J ("LOW：") + hz (q.lowHz()) + J (" 以下を ") + sdb (q.lowGain) + J ("（±1.5〜9 dB のステップ・シェルフ）。ブーストすると 2 段目の真空管がより押されます"); };
+    highF.attach (p.state, pid (t6HighF)); highF.format = [P] (double) { return hz (P().highHz()); };
+    highF.describe = [P] { return J ("HIGH FREQ（Deluxe）：高域シェルフを 4.5 / 7 / 10 kHz から選択（Console は 10 kHz 固定）。現在 ") + hz (P().highHz()); };
+    highG.attach (p.state, pid (t6HighG)); highG.format = [] (double v) { return sdb (spec::steps610[(size_t) juce::jlimit (0, 10, (int) std::lround (v))]); };
+    highG.describe = [P] { const auto q = P(); return J ("HIGH：") + hz (q.highHz()) + J (" 以上を ") + sdb (q.highGain) + J ("（ステップ・シェルフ）"); };
+    out.attach (p.state, pid (t6Out)); out.format = sdb;
+    out.describe = [P] { return J ("OUTPUT：出力レベル ") + sdb (P().output); };
+    for (auto* k : { &gain, &level, &lowF, &lowG, &highF, &highG, &out }) addAndMakeVisible (*k);
+    static const char* names[] = { "MIC", "LINE", "HI-Z" };
+    static const char* desc[] = { "MIC：マイク入力。真空管のゲインが +30 dB 加わり、1 段目が歪みやすくなります（GAIN 表示は +40〜+60 dB）",
+                                  "LINE：ライン入力。いちばんクリーン", "HI-Z：楽器入力（ギター・ベースの DI）。真空管に直接入り、少し歪みやすくなります" };
+    for (int i = 0; i < 3; ++i)
+    {
+        input[i].setButtonText (names[i]); addAndMakeVisible (input[i]);
+        input[i].onClick = [this, i] { auto* prm = proc.state.getParameter (pid (id::t6Input)); prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 ((float) i)); prm->endChangeGesture(); tick(); };
+        hoverText (input[i], s, sl, hlGain, [i] { return J (desc[i]); });
+    }
+    toggle (imp, t6Imp); toggle (phase, t6Phase); toggle (eqIn, t6EqIn);
+    hoverText (imp, s, sl, hlGain, [P] { const auto q = P();
+        if (q.input == 0) return J ("IMP（MIC）：オフ 500 Ω＝マイクに負荷がかかり低域が太く高域が丸い／オン 2 kΩ＝開放的で 5 kHz 付近が明るい");
+        if (q.input == 2) return J ("IMP（HI-Z）：オフ 47 kΩ＝ピックアップに負荷がかかり高域が丸い／オン 2.2 MΩ＝4 kHz 付近のきらめきが出る");
+        return J ("IMP：MIC と HI-Z のときに入力インピーダンスを切り替えます（LINE では無効）"); });
+    hoverText (eqIn, s, sl, hlNone, [] { return J ("EQ IN：オフで EQ をバイパス（入力負荷のクセは残ります）"); });
+    lastVariant = -1;
+    tick();
+}
+void Tube610Panel::tick()
+{
+    ParamReader rd (proc.state);
+    const auto q = rd.tube610 (slot);
+    for (int i = 0; i < 3; ++i) input[i].setToggleState (i == q.input, juce::dontSendNotification);
+    imp.setEnabled (q.input != 1);
+    imp.setButtonText (q.input == 0 ? (q.imp ? "2k" : "500") : q.input == 2 ? (q.imp ? "2.2M" : "47k") : "IMP");
+    if (q.variant != lastVariant) { lastVariant = q.variant; lowF.setEnabled (q.variant == 1); highF.setEnabled (q.variant == 1); repaint(); }
+    gain.repaint(); lowF.repaint(); highF.repaint();
+}
+void Tube610Panel::layoutControls (juce::Rectangle<int> row)
+{
+    const int kw = 66, kh = 86;
+    row = row.withHeight (kh + 12);
+    auto g = placeGroup (row, 128, "INPUT", hlGain);
+    for (int i = 0; i < 3; ++i) input[i].setBounds (g.getX() + 2, g.getY() + 2 + i * 29, 56, 25);
+    imp.setBounds (g.getX() + 64, g.getY() + 2, 54, 25); phase.setBounds (g.getX() + 64, g.getY() + 31, 54, 25);
+    g = placeGroup (row, kw * 2 + 8, "PRE", hlGain);   gain.setBounds (g.removeFromLeft (kw).withHeight (kh)); level.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    g = placeGroup (row, kw * 2 + 8, "LOW", hlLow);    lowF.setBounds (g.removeFromLeft (kw).withHeight (kh)); lowG.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    g = placeGroup (row, kw * 2 + 8, "HIGH", hlHigh);  highF.setBounds (g.removeFromLeft (kw).withHeight (kh)); highG.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    g = placeGroup (row, kw + 70, "", hlNone);
+    { auto cl = g.removeFromLeft (58); eqIn.setBounds (cl.getX() + 2, cl.getY() + 6, 54, 26); }
+    out.setBounds (g.removeFromLeft (kw).withHeight (kh));
+}
+
+// ============================================================================ Opto2APanel
+Opto2APanel::Opto2APanel (::VintageRackEditor& e, VintageRackProcessor& p, HoverSink& s, int sl)
+    : ModulePanel (e, p, s, sl, kT2A, J ("真空管・光学式コンプレッサー")),
+      peak ("Peak Red.", sl, hlDyn, s), gain ("Gain", sl, hlDyn, s), emph ("HF Emph", sl, hlSC, s), dry ("Dry", sl, hlDyn, s), dyn (p, sl, kT2A)
+{
+    using namespace id;
+    variant.addItemList ({ "Early (slowest)", "Mid-60s (medium)", "Late-60s (faster)" }, 1); addAndMakeVisible (variant);
+    variantAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.state, pid (o2Variant), variant);
+    addHeaderToggles (o2Analog, nullptr);
+    peak.attach (p.state, pid (o2Peak)); peak.format = [] (double v) { return juce::String ((int) v); };
+    peak.describe = [] { return J ("PEAK REDUCTION：かかり具合。上げるほど深く圧縮。光学セルなので、アタックは約 10 ms とゆっくり、リリースは 2 段階（すぐ半分戻り、残りは 1〜15 秒）"); };
+    gain.attach (p.state, pid (o2Gain)); gain.format = [] (double v) { return sdb ((v - 50) * 0.5); };
+    gain.describe = [this] { return J ("GAIN：真空管のメイクアップゲイン ") + sdb ((gain.slider.getValue() - 50) * 0.5); };
+    emph.attach (p.state, pid (o2Emph)); emph.format = [] (double v) { return v > 0 ? "+" + juce::String (v / 10, 1) + " dB" : juce::String ("FLAT"); };
+    emph.describe = [this] { return J ("HF EMPH：検出回路だけに 3 kHz 以上のシェルフ（+") + juce::String (emph.slider.getValue() / 10, 1) + J (" dB）を足し、歯擦音や高域で強めに反応させます（点線）"); };
+    dry.attach (p.state, pid (o2Dry)); dry.format = dryText;
+    dry.describe = [this] { return J ("DRY：原音を混ぜるパラレル・コンプ。100 % で原音を等倍でミックス（圧縮音の音量は GAIN）。現在 ") + dryText (dry.slider.getValue()); };
+    for (auto* k : { &peak, &gain, &emph, &dry }) addAndMakeVisible (*k);
+    auto setBool = [this] (const char* suf, bool v) { auto* prm = proc.state.getParameter (pid (suf)); prm->beginChangeGesture(); prm->setValueNotifyingHost (v ? 1.f : 0.f); prm->endChangeGesture(); tick(); };
+    for (auto* b : { &comp, &limit, &stock, &fast }) addAndMakeVisible (*b);
+    comp.onClick = [setBool] { setBool (id::o2Limit, false); };  limit.onClick = [setBool] { setBool (id::o2Limit, true); };
+    stock.onClick = [setBool] { setBool (id::o2Fast, false); };  fast.onClick = [setBool] { setBool (id::o2Fast, true); };
+    hoverText (comp, s, sl, hlDyn, [] { return J ("COMP：約 4:1 のなめらかな圧縮"); });
+    hoverText (limit, s, sl, hlDyn, [] { return J ("LIMIT：約 12:1。ピークをしっかり抑えます"); });
+    hoverText (stock, s, sl, hlDyn, [] { return J ("STOCK：オリジナルどおりのゆっくりしたリリース"); });
+    hoverText (fast, s, sl, hlDyn, [] { return J ("FAST：リリースを速く（半分戻りが約 2 倍速、残りが約 3 倍速）。ドラムやテンポの速いパートに"); });
+    addAndMakeVisible (dyn);
+    tick();
+}
+void Opto2APanel::tick()
+{
+    ParamReader rd (proc.state);
+    const bool l = rd.b (slot, id::o2Limit), f = rd.b (slot, id::o2Fast);
+    comp.setToggleState (! l, juce::dontSendNotification); limit.setToggleState (l, juce::dontSendNotification);
+    stock.setToggleState (! f, juce::dontSendNotification); fast.setToggleState (f, juce::dontSendNotification);
+    dyn.repaint();
+}
+void Opto2APanel::layoutControls (juce::Rectangle<int> row)
+{
+    const int kw = 70, kh = 86;
+    row = row.withHeight (kh + 12);
+    auto g = placeGroup (row, kw * 2 + 8, "", hlNone); peak.setBounds (g.removeFromLeft (kw).withHeight (kh)); gain.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    g = placeGroup (row, 76, "", hlNone); comp.setBounds (g.getX() + 4, g.getY() + 8, 62, 28); limit.setBounds (g.getX() + 4, g.getY() + 42, 62, 28);
+    g = placeGroup (row, 76, "RELEASE", hlNone); stock.setBounds (g.getX() + 4, g.getY() + 8, 62, 28); fast.setBounds (g.getX() + 4, g.getY() + 42, 62, 28);
+    g = placeGroup (row, kw + 8, "SIDECHAIN", hlSC); emph.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    g = placeGroup (row, kw + 8, "", hlNone); dry.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    dyn.setBounds (row.removeFromRight (260).withHeight (kh + 12));
+}
+
+// ============================================================================ OtaPanel
+OtaPanel::OtaPanel (::VintageRackEditor& e, VintageRackProcessor& p, HoverSink& s, int sl)
+    : ModulePanel (e, p, s, sl, kOTA, J ("OTA ペダル・コンプレッサー")),
+      sens ("Sens", sl, hlDyn, s), output ("Output", sl, hlDyn, s), tone ("Tone", sl, hlHigh, s), dry ("Dry", sl, hlDyn, s), dyn (p, sl, kOTA)
+{
+    using namespace id;
+    addHeaderToggles (otAnalog, nullptr);
+    sens.attach (p.state, pid (otSens)); sens.format = [] (double v) { return juce::String ((int) v); };
+    sens.describe = [] { return J ("SENS：感度。上げるほど強く潰れて音量がそろい、サステインが伸びます（出力を検出するフィードバック型。ノイズも増えます）"); };
+    output.attach (p.state, pid (otOut)); output.format = sdb;
+    output.describe = [] { return J ("OUTPUT：出力レベル"); };
+    tone.attach (p.state, pid (otTone)); tone.format = [] (double v) { const double g = (v - 50) / 50 * 6; return std::abs (g) < 0.05 ? juce::String ("FLAT") : sdb (g); };
+    tone.describe = [this] { return J ("TONE：2.5 kHz 以上のシェルフ（±6 dB）。潰して丸くなった高域を戻したり、さらに丸めたり。現在 ") + tone.format (tone.slider.getValue()); };
+    dry.attach (p.state, pid (otDry)); dry.format = dryText;
+    dry.describe = [this] { return J ("DRY：原音を混ぜるパラレル・コンプ。ピッキングのアタックを残したまま伸ばせます。現在 ") + dryText (dry.slider.getValue()); };
+    for (auto* k : { &sens, &output, &tone, &dry }) addAndMakeVisible (*k);
+    auto setFast = [this] (bool v) { auto* prm = proc.state.getParameter (pid (id::otFast)); prm->beginChangeGesture(); prm->setValueNotifyingHost (v ? 1.f : 0.f); prm->endChangeGesture(); tick(); };
+    addAndMakeVisible (normal); addAndMakeVisible (fast);
+    normal.onClick = [setFast] { setFast (false); }; fast.onClick = [setFast] { setFast (true); };
+    hoverText (normal, s, sl, hlDyn, [] { return J ("ATTACK NORMAL：約 6 ms。ピッキングの「パチッ」というアタックが少し残る、ペダルらしい反応"); });
+    hoverText (fast, s, sl, hlDyn, [] { return J ("ATTACK FAST：約 1 ms。アタックも抑えて平らに"); });
+    addAndMakeVisible (dyn);
+    tick();
+}
+void OtaPanel::tick()
+{
+    const bool f = ParamReader (proc.state).b (slot, id::otFast);
+    normal.setToggleState (! f, juce::dontSendNotification); fast.setToggleState (f, juce::dontSendNotification);
+    dyn.repaint();
+}
+void OtaPanel::layoutControls (juce::Rectangle<int> row)
+{
+    const int kw = 70, kh = 86;
+    row = row.withHeight (kh + 12);
+    auto g = placeGroup (row, kw * 2 + 8, "", hlNone); sens.setBounds (g.removeFromLeft (kw).withHeight (kh)); output.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    g = placeGroup (row, 84, "ATTACK", hlNone); normal.setBounds (g.getX() + 4, g.getY() + 8, 70, 28); fast.setBounds (g.getX() + 4, g.getY() + 42, 70, 28);
+    g = placeGroup (row, kw + 8, "TONE", hlHigh); tone.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    g = placeGroup (row, kw + 8, "", hlNone); dry.setBounds (g.removeFromLeft (kw).withHeight (kh));
+    dyn.setBounds (row.removeFromRight (260).withHeight (kh + 12));
+}
+
 // ============================================================================ Editor
 namespace { constexpr int kToolbar = 34; }
 
 VintageRackEditor::VintageRackEditor (VintageRackProcessor& p) : AudioProcessorEditor (&p), proc (p)
 {
     setLookAndFeel (&look);
-    if (hasType (kT73) || hasType (kT3A))
+    if (fixedType() != kT76)   // the FET-only plugin has nothing to draw on the map
     {
         map = std::make_unique<FreqMap> (p, *this); addAndMakeVisible (*map);
         for (auto* b : { &r20, &r6, &r2 }) { addAndMakeVisible (*b); b->setClickingTogglesState (false); }
@@ -957,10 +1240,19 @@ VintageRackEditor::VintageRackEditor (VintageRackProcessor& p) : AudioProcessorE
     allOff.onClick = [this] { proc.setAllAnalog (false); hover (-1, hlNone, J ("全モジュールの ANALOG をオフにしました（完全にクリーンな処理）")); };
     if (isRack())
     {
-        for (auto* b : { &add73, &add76, &add3A }) addAndMakeVisible (*b);
-        add73.onClick = [this] { if (! proc.addModule (kT73)) hover (-1, hlNone, J ("スロットがいっぱいです（最大 8 台）")); };
-        add76.onClick = [this] { if (! proc.addModule (kT76)) hover (-1, hlNone, J ("スロットがいっぱいです（最大 8 台）")); };
-        add3A.onClick = [this] { if (! proc.addModule (kT3A)) hover (-1, hlNone, J ("スロットがいっぱいです（最大 8 台）")); };
+        // the menu order: preamps, then compressors
+        static const int order[] = { kT73, kT610, kT76, kT3A, kT2A, kOTA };
+        static const char* names[] = { "Pre / EQ（マイクプリ＋EQ）", "Tube Pre（真空管マイクプリ）", "FET Comp（FET コンプ）", "Opto Leveler（光学式レベラー）",
+                                       "Tube Opto（真空管・光学式コンプ）", "Pedal Comp（OTA ペダルコンプ）" };
+        addBox.setTextWhenNothingSelected (J ("＋ モジュールを追加…"));
+        for (int i = 0; i < 6; ++i) addBox.addItem (J (names[i]), i + 1);
+        addBox.onChange = [this]
+        {
+            const int idx = addBox.getSelectedItemIndex(); if (idx < 0) return;
+            addBox.setSelectedId (0, juce::dontSendNotification);
+            if (! proc.addModule (order[idx])) hover (-1, hlNone, J ("スロットがいっぱいです（最大 8 台）"));
+        };
+        addAndMakeVisible (addBox);
     }
     // factory presets: whole chains in the rack, module presets in the single plugins
     headerPreset.setTextWhenNothingSelected (isRack() ? J ("ラックプリセット…") : J ("プリセット…"));
@@ -1015,6 +1307,9 @@ void VintageRackEditor::rebuildPanels()
         if (t == kT73) panels.push_back (std::make_unique<Pre73Panel> (*this, proc, *this, s));
         else if (t == kT76) panels.push_back (std::make_unique<Fet76Panel> (*this, proc, *this, s));
         else if (t == kT3A) panels.push_back (std::make_unique<Opto3APanel> (*this, proc, *this, s));
+        else if (t == kT610) panels.push_back (std::make_unique<Tube610Panel> (*this, proc, *this, s));
+        else if (t == kT2A) panels.push_back (std::make_unique<Opto2APanel> (*this, proc, *this, s));
+        else if (t == kOTA) panels.push_back (std::make_unique<OtaPanel> (*this, proc, *this, s));
     }
     for (auto& pn : panels) rackContent.addAndMakeVisible (*pn);
     layoutRack();
@@ -1031,7 +1326,7 @@ void VintageRackEditor::layoutRack()
     rackContent.setSize (std::max (w, 200), std::max (y - kGap, 1));
     if (! isRack() && ! panels.empty() && viewport.getHeight() > 0 && viewport.getHeight() != rackContent.getHeight())
         setSize (getWidth(), getHeight() + rackContent.getHeight() - viewport.getHeight());   // single plugins grow with the CIRCUIT panel
-    add73.setEnabled ((int) panels.size() < numSlots()); add76.setEnabled ((int) panels.size() < numSlots()); add3A.setEnabled ((int) panels.size() < numSlots());
+    addBox.setEnabled ((int) panels.size() < numSlots());
 }
 
 void VintageRackEditor::hover (int slot, int hl, const juce::String& text)
@@ -1105,9 +1400,7 @@ void VintageRackEditor::resized()
         if (isRack())
         {
             t.removeFromLeft (44);
-            add73.setBounds (t.removeFromLeft (140).reduced (0, 3)); t.removeFromLeft (6);
-            add76.setBounds (t.removeFromLeft (110).reduced (0, 3)); t.removeFromLeft (6);
-            add3A.setBounds (t.removeFromLeft (110).reduced (0, 3)); t.removeFromLeft (6);
+            addBox.setBounds (t.removeFromLeft (290).reduced (0, 3)); t.removeFromLeft (12);
         }
         if (map)
         {

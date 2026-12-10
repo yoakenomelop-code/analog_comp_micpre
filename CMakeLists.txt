@@ -25,7 +25,7 @@ endif()
 # factory presets (shared with the web version)
 juce_add_binary_data (VRData HEADER_NAME BinaryData.h NAMESPACE VRData SOURCES Resources/presets.json)
 
-# vr_add_plugin(<target> <product name> <4-char code> <module bitmask: 1=73, 2=76, 4=3A>)
+# vr_add_plugin(<target> <product name> <4-char code> <module: 63 = rack, or one of 1=Pre/EQ 2=FET 4=Opto 8=Tube Pre 16=Tube Opto 32=Pedal Comp>)
 function (vr_add_plugin target product code modules)
     juce_add_plugin (${target}
         COMPANY_NAME "Vintage Rack"
@@ -69,16 +69,19 @@ function (vr_add_plugin target product code modules)
             juce::juce_recommended_warning_flags)
 endfunction()
 
-vr_add_plugin (VintageRack "Vintage Rack" VRak 7)   # all three, reorderable
+vr_add_plugin (VintageRack "Vintage Rack"    VRak 63)  # every module, reorderable
 vr_add_plugin (VR73        "VR Pre EQ"       VR73 1)   # Pre / EQ only
 vr_add_plugin (VR76        "VR FET Comp"     VR76 2)   # FET compressor only
 vr_add_plugin (VR3A        "VR Opto Leveler" VR3a 4)   # Opto leveler only
+vr_add_plugin (VR610       "VR Tube Pre"     VR61 8)   # Tube pre / EQ only
+vr_add_plugin (VR2A        "VR Tube Opto"    VR2a 16)  # Tube opto compressor only
+vr_add_plugin (VRPC        "VR Pedal Comp"   VRpc 32)  # OTA pedal compressor only
 
 # Offscreen test (render UI + run audio). Not needed for normal builds.
 option (VR_BUILD_TESTS "Build the offscreen snapshot test" OFF)
 if (VR_BUILD_TESTS)
     juce_add_console_app (VRSnapshot PRODUCT_NAME "VRSnapshot")
     target_sources (VRSnapshot PRIVATE tests/Snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
-    target_compile_definitions (VRSnapshot PRIVATE VR_MODULES=7 JucePlugin_Name="Vintage Rack" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+    target_compile_definitions (VRSnapshot PRIVATE VR_MODULES=63 JucePlugin_Name="Vintage Rack" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
     target_link_libraries (VRSnapshot PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_audio_processors VRData PUBLIC juce::juce_recommended_config_flags)
 endif()

@@ -27,9 +27,19 @@ void VintageRackProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     os->initProcessing ((size_t) samplesPerBlock);
     setLatencySamples ((int) std::ceil (os->getLatencyInSamples()));
     osRate = sampleRate * 2.0;
-    for (int s = 0; s < numSlots(); ++s) { pre73[(size_t) s].prepare (osRate); fet76[(size_t) s].prepare (osRate); opto3a[(size_t) s].prepare (osRate); }
+    for (int s = 0; s < numSlots(); ++s) prepareSlot ((size_t) s);
     lastType.fill (-1);
     monoScratch.setSize (2, samplesPerBlock);
+}
+
+void VintageRackProcessor::prepareSlot (size_t s)
+{
+    if (hasType (kT73)) pre73[s].prepare (osRate);
+    if (hasType (kT76)) fet76[s].prepare (osRate);
+    if (hasType (kT3A)) opto3a[s].prepare (osRate);
+    if (hasType (kT610)) tube610[s].prepare (osRate);
+    if (hasType (kT2A)) opto2a[s].prepare (osRate);
+    if (hasType (kOTA)) ota[s].prepare (osRate);
 }
 
 void VintageRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -60,13 +70,16 @@ void VintageRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         if (t != lastType[idx])             // module type changed in this slot: start from a clean state
         {
             lastType[idx] = t;
-            pre73[idx].prepare (osRate); fet76[idx].prepare (osRate); opto3a[idx].prepare (osRate);
+            prepareSlot (idx);
         }
         if (! reader.on (s)) continue;
         float g = 0;
         if (t == kT73)      { pre73[idx].setParams (reader.pre73 (s)); pre73[idx].process (chans, 2, un); }
         else if (t == kT76) { fet76[idx].setParams (reader.fet76 (s)); fet76[idx].process (chans, 2, un); g = fet76[idx].grMeter; }
         else if (t == kT3A) { opto3a[idx].setParams (reader.opto3a (s)); opto3a[idx].process (chans, 2, un); g = opto3a[idx].grMeter; }
+        else if (t == kT610) { tube610[idx].setParams (reader.tube610 (s)); tube610[idx].process (chans, 2, un); }
+        else if (t == kT2A) { opto2a[idx].setParams (reader.opto2a (s)); opto2a[idx].process (chans, 2, un); g = opto2a[idx].grMeter; }
+        else if (t == kOTA) { ota[idx].setParams (reader.ota (s)); ota[idx].process (chans, 2, un); g = ota[idx].grMeter; }
         gr[idx].store (std::max (gr[idx].load(), g));
     }
     os->processSamplesDown (block);
@@ -162,7 +175,7 @@ void VintageRackProcessor::moveSlot (int from, int to)
 void VintageRackProcessor::setAllAnalog (bool on)
 {
     for (int s = 0; s < numSlots(); ++s)
-        for (auto* suf : { id::p73Analog, id::f76Analog, id::o3Analog })
+        for (auto* suf : { id::p73Analog, id::f76Analog, id::o3Analog, id::t6Analog, id::o2Analog, id::otAnalog })
             if (state.getParameter (id::of (s, suf)) != nullptr) setParam (id::of (s, suf), on ? 1.f : 0.f);
 }
 
@@ -224,7 +237,18 @@ void VintageRackProcessor::getStateInformation (juce::MemoryBlock& destData)
 void VintageRackProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
-        if (xml->hasTagName (state.state.getType())) state.replaceState (juce::ValueTree::fromXml (*xml));
+        if (xml->hasTagName (state.state.getType()))
+        {
+            state.replaceState (juce::ValueTree::fromXml (*xml));
+            // a switch can hold an in-between value from automation; the tree only keeps 0 / 1 and is skipped when that
+            // already matches, so put every switch back on exactly 0 or 1
+            for (auto* prm : getParameters())
+                if (auto* b = dynamic_cast<juce::AudioParameterBool*> (prm); b != nullptr)
+                {
+                    const float v = b->get() ? 1.f : 0.f;
+                    if (prm->getValue() != v) prm->setValueNotifyingHost (v);
+                }
+        }
 }
 
 juce::AudioProcessorEditor* VintageRackProcessor::createEditor() { return new VintageRackEditor (*this); }

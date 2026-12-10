@@ -15,7 +15,7 @@
   --bg: #15171b; --panel: #1f2228; --panel-2: #272b33; --line: #353a44;
   --ink: #e7e9ee; --ink-dim: #9097a5; --accent: #e8b04a;
   --c-gain: #e0574f; --c-hpf: #7d8fb3; --c-low: #e8a33a; --c-mid: #4fbf86;
-  --c-high: #d46fd0; --c-lpf: #4cb6d6; --c-sc: #f08a3c; --c-dyn: #b9bfca; --c-analog: #d8c58f;
+  --c-high: #d46fd0; --c-lpf: #4cb6d6; --c-sc: #f08a3c; --c-dyn: #b9bfca; --c-analog: #d8c58f; --c-imp: #e0574f;
   --good: #4fbf86; --warn: #e8b04a; --bad: #e0574f;
   --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --f-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
@@ -103,6 +103,8 @@ select.btn.small { padding: 3px 6px; font-size: 12px; max-width: 190px; }
 .tbtn { font-family: var(--f-display); font-weight: 600; letter-spacing: .06em; font-size: 12.5px; padding: 4px 9px; min-width: 52px; }
 .tbtn.disabled { opacity: .3; pointer-events: none; }
 .ratio { display: flex; gap: 3px; flex-wrap: wrap; max-width: 150px; padding-top: 4px; }
+.ratio.modes { max-width: 92px; flex-direction: column; }
+.ratio.modes .tbtn { min-width: 84px; }
 .ratio .tbtn { min-width: 40px; }
 .ratio .lab { width: 100%; font-family: var(--f-display); font-size: 12px; letter-spacing: .06em; color: var(--ink-dim); }
 
@@ -147,6 +149,7 @@ footer.note { padding: 0 4px 12px; max-width: 80ch; }
         <span style="--c:var(--c-mid)">MID</span>
         <span style="--c:var(--c-high)">HIGH</span>
         <span style="--c:var(--c-lpf)">LPF</span>
+        <span style="--c:var(--c-imp)">入力負荷（Tube Pre）</span>
         <span class="dash" style="--c:var(--c-analog)">ANALOG 特性（トランス・回路のクセ）</span>
         <span class="dash" style="--c:var(--c-sc)">Opto 検出感度（HF EMPH）</span>
         <span style="--c:#fff">ラック全体の周波数特性</span>
@@ -167,8 +170,11 @@ footer.note { padding: 0 4px 12px; max-width: 80ch; }
     <select class="btn" id="rackPreset"><option value="">選択…</option></select>
     <span class="lab">追加:</span>
     <button class="btn" type="button" data-add="pre73">＋ Pre / EQ</button>
+    <button class="btn" type="button" data-add="tube610">＋ Tube Pre</button>
     <button class="btn" type="button" data-add="fet76">＋ FET Comp</button>
     <button class="btn" type="button" data-add="opto3a">＋ Opto Leveler</button>
+    <button class="btn" type="button" data-add="opto2a">＋ Tube Opto</button>
+    <button class="btn" type="button" data-add="otacomp">＋ Pedal Comp</button>
     <span class="spacer"></span>
     <span class="lab" id="count"></span>
     <button class="btn" type="button" id="allAnalogOn">ANALOG 全オン</button>
@@ -191,134 +197,1304 @@ footer.note { padding: 0 4px 12px; max-width: 80ch; }
   "version": 1,
   "module": {
     "pre73": [
-      {"name": "初期値", "p": {}},
-      {"name": "ボーカル：抜け感", "p": {"variant": 1, "gain": 5, "hpf": 2, "lowFreq": 2, "lowGain": -2, "midFreq": 3, "midGain": 3, "highFreq": 2, "highGain": 3, "output": -1.5}},
-      {"name": "ボーカル：太く温かく", "p": {"gain": 10, "output": -9.5, "hpf": 1, "lowFreq": 2, "lowGain": 2.5, "midFreq": 1, "midGain": 1.5, "highGain": 1.5, "iron": 130}},
-      {"name": "キック：胴鳴り", "p": {"gain": 10, "output": -9, "lowFreq": 1, "lowGain": 5, "midFreq": 0, "midGain": -4, "highGain": 2}},
-      {"name": "スネア：アタック", "p": {"hpf": 2, "lowFreq": 3, "lowGain": 2, "midFreq": 4, "midGain": 3.5, "highGain": 2}},
-      {"name": "ベースDI：ブースト", "p": {"gain": 15, "output": -11.5, "lowFreq": 2, "lowGain": 3, "midFreq": 1, "midGain": 2, "highGain": -2, "iron": 140}},
-      {"name": "アコギ：きらめき", "p": {"variant": 1, "hpf": 2, "lowFreq": 3, "lowGain": -3, "midFreq": 4, "midGain": 1.5, "highFreq": 2, "highGain": 4, "output": 3.5}},
-      {"name": "ドラムバス：熱く", "p": {"gain": 15, "output": -8, "lowFreq": 1, "lowGain": 2, "midFreq": 3, "midGain": 2, "highGain": 2, "iron": 160, "headroom": 20}},
-      {"name": "ローファイ：汚し", "p": {"variant": 1, "gain": 20, "output": -3.5, "hpf": 3, "lpf": 3, "midFreq": 2, "midGain": 6, "iron": 200, "headroom": 18, "bias": 60, "age": 70, "noise": 60}},
-      {"name": "クリーン（現代的）", "p": {"inX": 2, "amp": 2, "outX": 1, "iron": 60}},
-      {"name": "エレキ：クリーン単音", "p": {"gain": 5, "hpf": 2, "lowFreq": 3, "lowGain": -2, "midFreq": 2, "midGain": 2, "highGain": 1.5, "output": -2}},
-      {"name": "エレキ：クリーンアルペジオ", "p": {"variant": 1, "hpf": 2, "lowFreq": 2, "lowGain": -1, "midFreq": 3, "midGain": 1.5, "highFreq": 2, "highGain": 2.5, "inX": 1, "output": 2.5}},
-      {"name": "エレキ：クリーンストラム", "p": {"variant": 1, "hpf": 3, "lowFreq": 3, "lowGain": -2.5, "midFreq": 4, "midGain": 1.5, "highFreq": 1, "highGain": 2, "output": 6.5}},
-      {"name": "エレキ：OD単音", "p": {"variant": 1, "hpf": 2, "lowFreq": 2, "lowGain": 1, "midFreq": 2, "midGain": 2.5, "lpf": 2, "output": 1}},
-      {"name": "エレキ：ODストラム", "p": {"variant": 1, "hpf": 2, "lowFreq": 3, "lowGain": -2.5, "midFreq": 0, "midGain": -2.5, "highFreq": 0, "highGain": 1, "output": 4}},
-      {"name": "エレキ：ディストーション単音", "p": {"variant": 1, "hpf": 2, "lowFreq": 2, "lowGain": 1.5, "midFreq": 3, "midGain": 2.5, "lpf": 3, "inX": 2, "iron": 80, "output": 1}},
-      {"name": "エレキ：ディストーションストラム", "p": {"variant": 1, "hpf": 2, "lowFreq": 3, "lowGain": -3, "midFreq": 0, "midGain": -3, "lpf": 2, "inX": 2, "iron": 80, "output": 4.5}},
-      {"name": "ドラム：オーバーヘッド", "p": {"variant": 1, "hpf": 3, "lowFreq": 3, "lowGain": -2, "midFreq": 4, "midGain": -1.5, "highFreq": 2, "highGain": 3, "inX": 2, "outX": 1, "output": 7}},
-      {"name": "ドラム：自然なルーム", "p": {"gain": 5, "hpf": 1, "lowFreq": 1, "lowGain": 1.5, "midFreq": 1, "midGain": -1.5, "highGain": 1.5, "iron": 120, "output": -4.5}},
-      {"name": "ボーカル：空気感", "p": {"variant": 1, "hpf": 2, "lowFreq": 3, "lowGain": -1.5, "midFreq": 3, "midGain": 1, "highFreq": 2, "highGain": 4, "inX": 2, "outX": 1, "output": 3}}
+      {
+        "name": "初期値",
+        "p": {}
+      },
+      {
+        "name": "ボーカル：抜け感",
+        "p": {
+          "variant": 1,
+          "gain": 5,
+          "hpf": 2,
+          "lowFreq": 2,
+          "lowGain": -2,
+          "midFreq": 3,
+          "midGain": 3,
+          "highFreq": 2,
+          "highGain": 3,
+          "output": -1.5
+        }
+      },
+      {
+        "name": "ボーカル：太く温かく",
+        "p": {
+          "gain": 10,
+          "output": -9.5,
+          "hpf": 1,
+          "lowFreq": 2,
+          "lowGain": 2.5,
+          "midFreq": 1,
+          "midGain": 1.5,
+          "highGain": 1.5,
+          "iron": 130
+        }
+      },
+      {
+        "name": "キック：胴鳴り",
+        "p": {
+          "gain": 10,
+          "output": -9,
+          "lowFreq": 1,
+          "lowGain": 5,
+          "midFreq": 0,
+          "midGain": -4,
+          "highGain": 2
+        }
+      },
+      {
+        "name": "スネア：アタック",
+        "p": {
+          "hpf": 2,
+          "lowFreq": 3,
+          "lowGain": 2,
+          "midFreq": 4,
+          "midGain": 3.5,
+          "highGain": 2
+        }
+      },
+      {
+        "name": "ベースDI：ブースト",
+        "p": {
+          "gain": 15,
+          "output": -11.5,
+          "lowFreq": 2,
+          "lowGain": 3,
+          "midFreq": 1,
+          "midGain": 2,
+          "highGain": -2,
+          "iron": 140
+        }
+      },
+      {
+        "name": "アコギ：きらめき",
+        "p": {
+          "variant": 1,
+          "hpf": 2,
+          "lowFreq": 3,
+          "lowGain": -3,
+          "midFreq": 4,
+          "midGain": 1.5,
+          "highFreq": 2,
+          "highGain": 4,
+          "output": 3.5
+        }
+      },
+      {
+        "name": "ドラムバス：熱く",
+        "p": {
+          "gain": 15,
+          "output": -8,
+          "lowFreq": 1,
+          "lowGain": 2,
+          "midFreq": 3,
+          "midGain": 2,
+          "highGain": 2,
+          "iron": 160,
+          "headroom": 20
+        }
+      },
+      {
+        "name": "ローファイ：汚し",
+        "p": {
+          "variant": 1,
+          "gain": 20,
+          "output": -3.5,
+          "hpf": 3,
+          "lpf": 3,
+          "midFreq": 2,
+          "midGain": 6,
+          "iron": 200,
+          "headroom": 18,
+          "bias": 60,
+          "age": 70,
+          "noise": 60
+        }
+      },
+      {
+        "name": "クリーン（現代的）",
+        "p": {
+          "inX": 2,
+          "amp": 2,
+          "outX": 1,
+          "iron": 60
+        }
+      },
+      {
+        "name": "エレキ：クリーン単音",
+        "p": {
+          "gain": 5,
+          "hpf": 2,
+          "lowFreq": 3,
+          "lowGain": -2,
+          "midFreq": 2,
+          "midGain": 2,
+          "highGain": 1.5,
+          "output": -2
+        }
+      },
+      {
+        "name": "エレキ：クリーンアルペジオ",
+        "p": {
+          "variant": 1,
+          "hpf": 2,
+          "lowFreq": 2,
+          "lowGain": -1,
+          "midFreq": 3,
+          "midGain": 1.5,
+          "highFreq": 2,
+          "highGain": 2.5,
+          "inX": 1,
+          "output": 2.5
+        }
+      },
+      {
+        "name": "エレキ：クリーンストラム",
+        "p": {
+          "variant": 1,
+          "hpf": 3,
+          "lowFreq": 3,
+          "lowGain": -2.5,
+          "midFreq": 4,
+          "midGain": 1.5,
+          "highFreq": 1,
+          "highGain": 2,
+          "output": 6.5
+        }
+      },
+      {
+        "name": "エレキ：OD単音",
+        "p": {
+          "variant": 1,
+          "hpf": 2,
+          "lowFreq": 2,
+          "lowGain": 1,
+          "midFreq": 2,
+          "midGain": 2.5,
+          "lpf": 2,
+          "output": 1
+        }
+      },
+      {
+        "name": "エレキ：ODストラム",
+        "p": {
+          "variant": 1,
+          "hpf": 2,
+          "lowFreq": 3,
+          "lowGain": -2.5,
+          "midFreq": 0,
+          "midGain": -2.5,
+          "highFreq": 0,
+          "highGain": 1,
+          "output": 4
+        }
+      },
+      {
+        "name": "エレキ：ディストーション単音",
+        "p": {
+          "variant": 1,
+          "hpf": 2,
+          "lowFreq": 2,
+          "lowGain": 1.5,
+          "midFreq": 3,
+          "midGain": 2.5,
+          "lpf": 3,
+          "inX": 2,
+          "iron": 80,
+          "output": 1
+        }
+      },
+      {
+        "name": "エレキ：ディストーションストラム",
+        "p": {
+          "variant": 1,
+          "hpf": 2,
+          "lowFreq": 3,
+          "lowGain": -3,
+          "midFreq": 0,
+          "midGain": -3,
+          "lpf": 2,
+          "inX": 2,
+          "iron": 80,
+          "output": 4.5
+        }
+      },
+      {
+        "name": "ドラム：オーバーヘッド",
+        "p": {
+          "variant": 1,
+          "hpf": 3,
+          "lowFreq": 3,
+          "lowGain": -2,
+          "midFreq": 4,
+          "midGain": -1.5,
+          "highFreq": 2,
+          "highGain": 3,
+          "inX": 2,
+          "outX": 1,
+          "output": 7
+        }
+      },
+      {
+        "name": "ドラム：自然なルーム",
+        "p": {
+          "gain": 5,
+          "hpf": 1,
+          "lowFreq": 1,
+          "lowGain": 1.5,
+          "midFreq": 1,
+          "midGain": -1.5,
+          "highGain": 1.5,
+          "iron": 120,
+          "output": -4.5
+        }
+      },
+      {
+        "name": "ボーカル：空気感",
+        "p": {
+          "variant": 1,
+          "hpf": 2,
+          "lowFreq": 3,
+          "lowGain": -1.5,
+          "midFreq": 3,
+          "midGain": 1,
+          "highFreq": 2,
+          "highGain": 4,
+          "inX": 2,
+          "outX": 1,
+          "output": 3
+        }
+      }
+    ],
+    "tube610": [
+      {
+        "name": "初期値",
+        "p": {}
+      },
+      {
+        "name": "ボーカル：真空管で温かく",
+        "p": {
+          "input": 0,
+          "gain": 2,
+          "level": 7,
+          "lowFreq": 1,
+          "lowGain": 1.5,
+          "highFreq": 2,
+          "highGain": 3
+        }
+      },
+      {
+        "name": "ボーカル：太く押し出す",
+        "p": {
+          "input": 0,
+          "gain": 4,
+          "level": 5,
+          "lowFreq": 2,
+          "lowGain": 3,
+          "highFreq": 1,
+          "highGain": 1.5
+        }
+      },
+      {
+        "name": "アコギ：きらびやか",
+        "p": {
+          "input": 0,
+          "imp": 1,
+          "gain": 2,
+          "lowFreq": 0,
+          "lowGain": -1.5,
+          "highFreq": 2,
+          "highGain": 4.5
+        }
+      },
+      {
+        "name": "ベースDI：真空管で太く",
+        "p": {
+          "input": 2,
+          "imp": 0,
+          "gain": 3,
+          "level": 6,
+          "lowFreq": 0,
+          "lowGain": 3,
+          "highFreq": 0,
+          "highGain": -1.5
+        }
+      },
+      {
+        "name": "エレキDI：明るく",
+        "p": {
+          "input": 2,
+          "imp": 1,
+          "gain": 2,
+          "lowFreq": 2,
+          "lowGain": -1.5,
+          "highFreq": 1,
+          "highGain": 3
+        }
+      },
+      {
+        "name": "ドラム：ルームを熱く",
+        "p": {
+          "input": 0,
+          "gain": 4,
+          "level": 4.5,
+          "output": 1,
+          "lowFreq": 1,
+          "lowGain": 3,
+          "highFreq": 2,
+          "highGain": 3,
+          "iron": 140
+        }
+      },
+      {
+        "name": "キーボード：温かく",
+        "p": {
+          "input": 1,
+          "gain": 3,
+          "level": 6,
+          "lowFreq": 1,
+          "lowGain": 1.5,
+          "highFreq": 2,
+          "highGain": 1.5
+        }
+      },
+      {
+        "name": "ローファイ：歪ませる",
+        "p": {
+          "input": 0,
+          "gain": 4,
+          "level": 5,
+          "output": 4,
+          "lowFreq": 2,
+          "lowGain": -3,
+          "highFreq": 0,
+          "highGain": -4.5,
+          "bias": 40,
+          "age": 50,
+          "noise": 30
+        }
+      },
+      {
+        "name": "クリーン（低ゲイン管）",
+        "p": {
+          "tube": 2,
+          "inX": 1,
+          "outX": 1
+        }
+      },
+      {
+        "name": "コンソール：シンプルな棚",
+        "p": {
+          "variant": 0,
+          "lowGain": 1.5,
+          "highGain": 1.5
+        }
+      }
     ],
     "fet76": [
-      {"name": "初期値", "p": {}},
-      {"name": "ボーカル：ライディング 4:1", "p": {"input": 12, "output": 2.5, "attack": 3, "release": 5, "ratio": 0}},
-      {"name": "ボーカル：攻撃的 8:1", "p": {"variant": 0, "input": 18, "output": 2.5, "attack": 5, "release": 6, "ratio": 1}},
-      {"name": "ベース：安定 8:1", "p": {"input": 16, "output": 5, "attack": 3, "release": 4, "ratio": 1}},
-      {"name": "スネア：スマック", "p": {"input": 14, "output": 2.5, "attack": 1.5, "release": 7, "ratio": 1}},
-      {"name": "ドラムルーム：全押し", "p": {"variant": 0, "input": 24, "output": 15, "attack": 7, "release": 7, "ratio": 4}},
-      {"name": "ドラムバス：パンプ", "p": {"input": 10, "output": 2, "attack": 2, "release": 6.5, "ratio": 0}},
-      {"name": "初期型ブルー：荒め", "p": {"variant": 0, "fet": 3, "inX": 1, "out": 3, "input": 18, "output": 0.5, "iron": 150, "bias": 40}},
-      {"name": "リミッター 20:1", "p": {"input": 20, "output": 5.5, "attack": 7, "release": 5, "ratio": 3}},
-      {"name": "エレキ：クリーン単音のピーク", "p": {"input": 10, "output": 2.5, "attack": 5, "release": 6, "ratio": 0}},
-      {"name": "エレキ：ストラムの粒そろえ", "p": {"input": 8, "output": 3.5, "attack": 2, "release": 5, "ratio": 0}},
-      {"name": "ドラム：自然なルーム", "p": {"input": 8, "output": 3.5, "attack": 3, "release": 5, "ratio": 0}}
+      {
+        "name": "初期値",
+        "p": {}
+      },
+      {
+        "name": "ボーカル：ライディング 4:1",
+        "p": {
+          "input": 12,
+          "output": 2.5,
+          "attack": 3,
+          "release": 5,
+          "ratio": 0
+        }
+      },
+      {
+        "name": "ボーカル：攻撃的 8:1",
+        "p": {
+          "variant": 0,
+          "input": 18,
+          "output": 2.5,
+          "attack": 5,
+          "release": 6,
+          "ratio": 1
+        }
+      },
+      {
+        "name": "ベース：安定 8:1",
+        "p": {
+          "input": 16,
+          "output": 5,
+          "attack": 3,
+          "release": 4,
+          "ratio": 1
+        }
+      },
+      {
+        "name": "スネア：スマック",
+        "p": {
+          "input": 14,
+          "output": 2.5,
+          "attack": 1.5,
+          "release": 7,
+          "ratio": 1
+        }
+      },
+      {
+        "name": "ドラムルーム：全押し",
+        "p": {
+          "variant": 0,
+          "input": 24,
+          "output": 15,
+          "attack": 7,
+          "release": 7,
+          "ratio": 4
+        }
+      },
+      {
+        "name": "ドラムバス：パンプ",
+        "p": {
+          "input": 10,
+          "output": 2,
+          "attack": 2,
+          "release": 6.5,
+          "ratio": 0
+        }
+      },
+      {
+        "name": "初期型ブルー：荒め",
+        "p": {
+          "variant": 0,
+          "fet": 3,
+          "inX": 1,
+          "out": 3,
+          "input": 18,
+          "output": 0.5,
+          "iron": 150,
+          "bias": 40
+        }
+      },
+      {
+        "name": "リミッター 20:1",
+        "p": {
+          "input": 20,
+          "output": 5.5,
+          "attack": 7,
+          "release": 5,
+          "ratio": 3
+        }
+      },
+      {
+        "name": "エレキ：クリーン単音のピーク",
+        "p": {
+          "input": 10,
+          "output": 2.5,
+          "attack": 5,
+          "release": 6,
+          "ratio": 0
+        }
+      },
+      {
+        "name": "エレキ：ストラムの粒そろえ",
+        "p": {
+          "input": 8,
+          "output": 3.5,
+          "attack": 2,
+          "release": 5,
+          "ratio": 0
+        }
+      },
+      {
+        "name": "ドラム：自然なルーム",
+        "p": {
+          "input": 8,
+          "output": 3.5,
+          "attack": 3,
+          "release": 5,
+          "ratio": 0
+        }
+      },
+      {
+        "name": "デュアル：押し込んだ密度",
+        "p": {
+          "mode": 1,
+          "input": 18,
+          "output": 2,
+          "attack": 4,
+          "release": 5,
+          "ratio": 0
+        }
+      },
+      {
+        "name": "サステイン：ギターを長く伸ばす",
+        "p": {
+          "mode": 2,
+          "input": 16,
+          "output": 2,
+          "attack": 3,
+          "release": 4,
+          "ratio": 0
+        }
+      },
+      {
+        "name": "パラレル：ドラムを潰して混ぜる",
+        "p": {
+          "input": 30,
+          "output": -1,
+          "attack": 5,
+          "release": 7,
+          "ratio": 4,
+          "dry": 60
+        }
+      },
+      {
+        "name": "OFF：回路の色付けだけ",
+        "p": {
+          "variant": 0,
+          "ratio": 5,
+          "input": 8,
+          "output": -8
+        }
+      },
+      {
+        "name": "ベース：SC HPF で自然に",
+        "p": {
+          "input": 16,
+          "output": 4,
+          "attack": 3,
+          "release": 4,
+          "ratio": 1,
+          "scHpf": 1
+        }
+      }
     ],
     "opto3a": [
-      {"name": "初期値", "p": {}},
-      {"name": "ボーカル：なめらか", "p": {"peak": 55, "gain": 79}},
-      {"name": "ボーカル：歯擦音を抑えめに", "p": {"peak": 50, "gain": 77, "hf": 70}},
-      {"name": "ベース：均一に", "p": {"peak": 60, "gain": 81}},
-      {"name": "アコギ：自然に", "p": {"peak": 40, "gain": 71}},
-      {"name": "ミックスバス：グルー", "p": {"peak": 30, "gain": 67, "cell": 1, "memory": 80}},
-      {"name": "リミット：前に出す", "p": {"peak": 65, "gain": 96, "limit": 1}},
-      {"name": "ヴィンテージ：遅い光学セル", "p": {"peak": 55, "gain": 80, "cell": 1, "memory": 90, "iron": 150, "age": 50}},
-      {"name": "エレキ：アルペジオを自然に", "p": {"peak": 45, "gain": 74}},
-      {"name": "エレキ：歪みを軽くならす", "p": {"peak": 30, "gain": 66}},
-      {"name": "ドラム：オーバーヘッドを自然に", "p": {"peak": 28, "gain": 65}},
-      {"name": "ボーカル：空気感を残して", "p": {"peak": 48, "gain": 76, "hf": 45}}
+      {
+        "name": "初期値",
+        "p": {}
+      },
+      {
+        "name": "ボーカル：なめらか",
+        "p": {
+          "peak": 55,
+          "gain": 79
+        }
+      },
+      {
+        "name": "ボーカル：歯擦音を抑えめに",
+        "p": {
+          "peak": 50,
+          "gain": 77,
+          "hf": 70
+        }
+      },
+      {
+        "name": "ベース：均一に",
+        "p": {
+          "peak": 60,
+          "gain": 81
+        }
+      },
+      {
+        "name": "アコギ：自然に",
+        "p": {
+          "peak": 40,
+          "gain": 71
+        }
+      },
+      {
+        "name": "ミックスバス：グルー",
+        "p": {
+          "peak": 30,
+          "gain": 67,
+          "cell": 1,
+          "memory": 80
+        }
+      },
+      {
+        "name": "リミット：前に出す",
+        "p": {
+          "peak": 65,
+          "gain": 96,
+          "limit": 1
+        }
+      },
+      {
+        "name": "ヴィンテージ：遅い光学セル",
+        "p": {
+          "peak": 55,
+          "gain": 80,
+          "cell": 1,
+          "memory": 90,
+          "iron": 150,
+          "age": 50
+        }
+      },
+      {
+        "name": "エレキ：アルペジオを自然に",
+        "p": {
+          "peak": 45,
+          "gain": 74
+        }
+      },
+      {
+        "name": "エレキ：歪みを軽くならす",
+        "p": {
+          "peak": 30,
+          "gain": 66
+        }
+      },
+      {
+        "name": "ドラム：オーバーヘッドを自然に",
+        "p": {
+          "peak": 28,
+          "gain": 65
+        }
+      },
+      {
+        "name": "ボーカル：空気感を残して",
+        "p": {
+          "peak": 48,
+          "gain": 76,
+          "hf": 45
+        }
+      }
+    ],
+    "opto2a": [
+      {
+        "name": "初期値",
+        "p": {}
+      },
+      {
+        "name": "ボーカル：なめらかに",
+        "p": {
+          "peak": 45,
+          "gain": 65
+        }
+      },
+      {
+        "name": "ボーカル：前に出す（リミット）",
+        "p": {
+          "peak": 55,
+          "gain": 73,
+          "limit": 1
+        }
+      },
+      {
+        "name": "ボーカル：歯擦音を抑えめに",
+        "p": {
+          "peak": 45,
+          "gain": 65,
+          "emph": 60
+        }
+      },
+      {
+        "name": "ベース：均一に",
+        "p": {
+          "peak": 55,
+          "gain": 69
+        }
+      },
+      {
+        "name": "アコギ：自然に",
+        "p": {
+          "variant": 0,
+          "peak": 35,
+          "gain": 61
+        }
+      },
+      {
+        "name": "ドラム：速いリリース",
+        "p": {
+          "variant": 2,
+          "peak": 50,
+          "gain": 65,
+          "rel": 1
+        }
+      },
+      {
+        "name": "ドラム：パラレル",
+        "p": {
+          "peak": 70,
+          "gain": 59,
+          "rel": 1,
+          "dry": 60
+        }
+      },
+      {
+        "name": "ミックスバス：ゆったり",
+        "p": {
+          "variant": 0,
+          "peak": 25,
+          "gain": 58
+        }
+      },
+      {
+        "name": "ヴィンテージ：初期型の遅さ",
+        "p": {
+          "variant": 0,
+          "cell": 1,
+          "peak": 50,
+          "gain": 67
+        }
+      }
+    ],
+    "otacomp": [
+      {
+        "name": "初期値",
+        "p": {}
+      },
+      {
+        "name": "エレキ：クリーンのサステイン",
+        "p": {
+          "sens": 60,
+          "tone": 60
+        }
+      },
+      {
+        "name": "エレキ：チキン・ピッキング",
+        "p": {
+          "sens": 70,
+          "output": -2.5,
+          "tone": 65,
+          "dry": 20
+        }
+      },
+      {
+        "name": "エレキ：アルペジオを粒立ちよく",
+        "p": {
+          "sens": 45,
+          "attack": 1,
+          "tone": 55
+        }
+      },
+      {
+        "name": "エレキ：パラレルで自然に",
+        "p": {
+          "sens": 75,
+          "output": -5,
+          "tone": 55,
+          "dry": 60
+        }
+      },
+      {
+        "name": "エレキ：歪みの前に",
+        "p": {
+          "sens": 35,
+          "output": 6,
+          "tone": 55
+        }
+      },
+      {
+        "name": "ベース：均一に",
+        "p": {
+          "sens": 55,
+          "output": -2,
+          "attack": 1,
+          "tone": 45,
+          "dry": 30
+        }
+      },
+      {
+        "name": "ファンク：カッティング",
+        "p": {
+          "sens": 65,
+          "attack": 1,
+          "tone": 70
+        }
+      },
+      {
+        "name": "ヴィンテージ：電池が弱った",
+        "p": {
+          "sens": 70,
+          "headroom": 19,
+          "age": 40,
+          "noise": 40
+        }
+      }
     ]
   },
   "rack": [
-    { "name": "初期値：Pre > FET > Opto", "slots": [
-      {"type": "pre73"},
-      {"type": "fet76"},
-      {"type": "opto3a"} ] },
-    { "name": "ロックボーカル", "slots": [
-      {"type": "pre73", "preset": "ボーカル：抜け感"},
-      {"type": "fet76", "preset": "ボーカル：攻撃的 8:1"},
-      {"type": "opto3a", "preset": "ボーカル：なめらか", "p": {"peak": 35, "gain": 66}} ] },
-    { "name": "なめらかボーカル", "slots": [
-      {"type": "pre73", "preset": "ボーカル：太く温かく"},
-      {"type": "opto3a", "preset": "ボーカル：歯擦音を抑えめに"} ] },
-    { "name": "ボーカル直列コンプ（FET > FET）", "slots": [
-      {"type": "pre73", "preset": "ボーカル：抜け感"},
-      {"type": "fet76", "preset": "ボーカル：ライディング 4:1", "p": {"input": 8, "output": -2}},
-      {"type": "fet76", "preset": "リミッター 20:1", "p": {"input": 10, "output": 6.5}} ] },
-    { "name": "ボーカル：空気感を活かす", "slots": [
-      {"type": "pre73", "preset": "ボーカル：空気感"},
-      {"type": "opto3a", "preset": "ボーカル：空気感を残して"} ] },
-    { "name": "エレキ・クリーン：ピック単音", "slots": [
-      {"type": "pre73", "preset": "エレキ：クリーン単音"},
-      {"type": "fet76", "preset": "エレキ：クリーン単音のピーク"} ] },
-    { "name": "エレキ・クリーン：指弾きアルペジオ", "slots": [
-      {"type": "pre73", "preset": "エレキ：クリーンアルペジオ"},
-      {"type": "opto3a", "preset": "エレキ：アルペジオを自然に"} ] },
-    { "name": "エレキ・クリーン：ストラム", "slots": [
-      {"type": "pre73", "preset": "エレキ：クリーンストラム"},
-      {"type": "fet76", "preset": "エレキ：ストラムの粒そろえ"},
-      {"type": "opto3a", "preset": "エレキ：歪みを軽くならす", "p": {"peak": 25, "gain": 60}} ] },
-    { "name": "エレキ・オーバードライブ：ピック単音", "slots": [
-      {"type": "pre73", "preset": "エレキ：OD単音"},
-      {"type": "opto3a", "preset": "エレキ：歪みを軽くならす"} ] },
-    { "name": "エレキ・オーバードライブ：ストラム", "slots": [
-      {"type": "pre73", "preset": "エレキ：ODストラム"},
-      {"type": "fet76", "preset": "エレキ：ストラムの粒そろえ", "p": {"input": 6, "output": 4}} ] },
-    { "name": "エレキ・ディストーション：ピック単音", "slots": [
-      {"type": "pre73", "preset": "エレキ：ディストーション単音"},
-      {"type": "opto3a", "preset": "エレキ：歪みを軽くならす"} ] },
-    { "name": "エレキ・ディストーション：ストラム", "slots": [
-      {"type": "pre73", "preset": "エレキ：ディストーションストラム"},
-      {"type": "fet76", "preset": "エレキ：ストラムの粒そろえ", "p": {"input": 5, "attack": 1.5, "output": 4.5}} ] },
-    { "name": "キック", "slots": [
-      {"type": "pre73", "preset": "キック：胴鳴り"},
-      {"type": "fet76", "p": {"input": 10, "output": 1.5, "attack": 2, "release": 6, "ratio": 0}} ] },
-    { "name": "スネア", "slots": [
-      {"type": "pre73", "preset": "スネア：アタック"},
-      {"type": "fet76", "preset": "スネア：スマック"} ] },
-    { "name": "ドラム：オーバーヘッド", "slots": [
-      {"type": "pre73", "preset": "ドラム：オーバーヘッド"},
-      {"type": "opto3a", "preset": "ドラム：オーバーヘッドを自然に"} ] },
-    { "name": "ドラム：自然なルーム", "slots": [
-      {"type": "pre73", "preset": "ドラム：自然なルーム"},
-      {"type": "fet76", "preset": "ドラム：自然なルーム"} ] },
-    { "name": "ドラムルーム・スマッシュ", "slots": [
-      {"type": "pre73", "p": {"gain": 10, "output": -6, "lowFreq": 1, "lowGain": 3, "highGain": 3}},
-      {"type": "fet76", "preset": "ドラムルーム：全押し", "p": {"output": 15.5}} ] },
-    { "name": "ドラムバス", "slots": [
-      {"type": "pre73", "preset": "ドラムバス：熱く"},
-      {"type": "fet76", "preset": "ドラムバス：パンプ", "p": {"output": 1}} ] },
-    { "name": "ベースDI", "slots": [
-      {"type": "pre73", "preset": "ベースDI：ブースト"},
-      {"type": "fet76", "preset": "ベース：安定 8:1"},
-      {"type": "opto3a", "preset": "ベース：均一に", "p": {"peak": 40, "gain": 67}} ] },
-    { "name": "アコースティックギター", "slots": [
-      {"type": "pre73", "preset": "アコギ：きらめき"},
-      {"type": "opto3a", "preset": "アコギ：自然に"} ] },
-    { "name": "ミックスバス・グルー", "slots": [
-      {"type": "pre73", "p": {"inX": 1, "iron": 80, "highGain": 1, "lowFreq": 0, "lowGain": 1}},
-      {"type": "opto3a", "preset": "ミックスバス：グルー"} ] },
-    { "name": "ローファイ", "slots": [
-      {"type": "pre73", "preset": "ローファイ：汚し"},
-      {"type": "fet76", "preset": "初期型ブルー：荒め", "p": {"ratio": 4, "output": 14}} ] }
+    {
+      "name": "初期値：Pre > FET > Opto",
+      "slots": [
+        {
+          "type": "pre73"
+        },
+        {
+          "type": "fet76"
+        },
+        {
+          "type": "opto3a"
+        }
+      ]
+    },
+    {
+      "name": "ロックボーカル",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ボーカル：抜け感"
+        },
+        {
+          "type": "fet76",
+          "preset": "ボーカル：攻撃的 8:1"
+        },
+        {
+          "type": "opto3a",
+          "preset": "ボーカル：なめらか",
+          "p": {
+            "peak": 35,
+            "gain": 66
+          }
+        }
+      ]
+    },
+    {
+      "name": "なめらかボーカル",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ボーカル：太く温かく"
+        },
+        {
+          "type": "opto3a",
+          "preset": "ボーカル：歯擦音を抑えめに"
+        }
+      ]
+    },
+    {
+      "name": "ボーカル直列コンプ（FET > FET）",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ボーカル：抜け感"
+        },
+        {
+          "type": "fet76",
+          "preset": "ボーカル：ライディング 4:1",
+          "p": {
+            "input": 8,
+            "output": -2
+          }
+        },
+        {
+          "type": "fet76",
+          "preset": "リミッター 20:1",
+          "p": {
+            "input": 10,
+            "output": 6.5
+          }
+        }
+      ]
+    },
+    {
+      "name": "ボーカル：空気感を活かす",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ボーカル：空気感"
+        },
+        {
+          "type": "opto3a",
+          "preset": "ボーカル：空気感を残して"
+        }
+      ]
+    },
+    {
+      "name": "エレキ・クリーン：ピック単音",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "エレキ：クリーン単音"
+        },
+        {
+          "type": "fet76",
+          "preset": "エレキ：クリーン単音のピーク"
+        }
+      ]
+    },
+    {
+      "name": "エレキ・クリーン：指弾きアルペジオ",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "エレキ：クリーンアルペジオ"
+        },
+        {
+          "type": "opto3a",
+          "preset": "エレキ：アルペジオを自然に"
+        }
+      ]
+    },
+    {
+      "name": "エレキ・クリーン：ストラム",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "エレキ：クリーンストラム"
+        },
+        {
+          "type": "fet76",
+          "preset": "エレキ：ストラムの粒そろえ"
+        },
+        {
+          "type": "opto3a",
+          "preset": "エレキ：歪みを軽くならす",
+          "p": {
+            "peak": 25,
+            "gain": 60
+          }
+        }
+      ]
+    },
+    {
+      "name": "エレキ・オーバードライブ：ピック単音",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "エレキ：OD単音"
+        },
+        {
+          "type": "opto3a",
+          "preset": "エレキ：歪みを軽くならす"
+        }
+      ]
+    },
+    {
+      "name": "エレキ・オーバードライブ：ストラム",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "エレキ：ODストラム"
+        },
+        {
+          "type": "fet76",
+          "preset": "エレキ：ストラムの粒そろえ",
+          "p": {
+            "input": 6,
+            "output": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "エレキ・ディストーション：ピック単音",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "エレキ：ディストーション単音"
+        },
+        {
+          "type": "opto3a",
+          "preset": "エレキ：歪みを軽くならす"
+        }
+      ]
+    },
+    {
+      "name": "エレキ・ディストーション：ストラム",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "エレキ：ディストーションストラム"
+        },
+        {
+          "type": "fet76",
+          "preset": "エレキ：ストラムの粒そろえ",
+          "p": {
+            "input": 5,
+            "attack": 1.5,
+            "output": 4.5
+          }
+        }
+      ]
+    },
+    {
+      "name": "キック",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "キック：胴鳴り"
+        },
+        {
+          "type": "fet76",
+          "p": {
+            "input": 10,
+            "output": 1.5,
+            "attack": 2,
+            "release": 6,
+            "ratio": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "スネア",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "スネア：アタック"
+        },
+        {
+          "type": "fet76",
+          "preset": "スネア：スマック"
+        }
+      ]
+    },
+    {
+      "name": "ドラム：オーバーヘッド",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ドラム：オーバーヘッド"
+        },
+        {
+          "type": "opto3a",
+          "preset": "ドラム：オーバーヘッドを自然に"
+        }
+      ]
+    },
+    {
+      "name": "ドラム：自然なルーム",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ドラム：自然なルーム"
+        },
+        {
+          "type": "fet76",
+          "preset": "ドラム：自然なルーム"
+        }
+      ]
+    },
+    {
+      "name": "ドラムルーム・スマッシュ",
+      "slots": [
+        {
+          "type": "pre73",
+          "p": {
+            "gain": 10,
+            "output": -6,
+            "lowFreq": 1,
+            "lowGain": 3,
+            "highGain": 3
+          }
+        },
+        {
+          "type": "fet76",
+          "preset": "ドラムルーム：全押し",
+          "p": {
+            "output": 15.5
+          }
+        }
+      ]
+    },
+    {
+      "name": "ドラムバス",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ドラムバス：熱く"
+        },
+        {
+          "type": "fet76",
+          "preset": "ドラムバス：パンプ",
+          "p": {
+            "output": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "ベースDI",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ベースDI：ブースト"
+        },
+        {
+          "type": "fet76",
+          "preset": "ベース：安定 8:1"
+        },
+        {
+          "type": "opto3a",
+          "preset": "ベース：均一に",
+          "p": {
+            "peak": 40,
+            "gain": 67
+          }
+        }
+      ]
+    },
+    {
+      "name": "アコースティックギター",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "アコギ：きらめき"
+        },
+        {
+          "type": "opto3a",
+          "preset": "アコギ：自然に"
+        }
+      ]
+    },
+    {
+      "name": "ミックスバス・グルー",
+      "slots": [
+        {
+          "type": "pre73",
+          "p": {
+            "inX": 1,
+            "iron": 80,
+            "highGain": 1,
+            "lowFreq": 0,
+            "lowGain": 1
+          }
+        },
+        {
+          "type": "opto3a",
+          "preset": "ミックスバス：グルー"
+        }
+      ]
+    },
+    {
+      "name": "ローファイ",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ローファイ：汚し"
+        },
+        {
+          "type": "fet76",
+          "preset": "初期型ブルー：荒め",
+          "p": {
+            "ratio": 4,
+            "output": 14
+          }
+        }
+      ]
+    },
+    {
+      "name": "真空管ボーカル：Tube Pre > Tube Opto",
+      "slots": [
+        {
+          "type": "tube610",
+          "preset": "ボーカル：真空管で温かく"
+        },
+        {
+          "type": "opto2a",
+          "preset": "ボーカル：なめらかに"
+        }
+      ]
+    },
+    {
+      "name": "真空管ボーカル：FET > Tube Opto 直列",
+      "slots": [
+        {
+          "type": "tube610",
+          "preset": "ボーカル：太く押し出す"
+        },
+        {
+          "type": "fet76",
+          "preset": "ボーカル：ライディング 4:1",
+          "p": {
+            "input": 8
+          }
+        },
+        {
+          "type": "opto2a",
+          "preset": "ボーカル：なめらかに",
+          "p": {
+            "peak": 35
+          }
+        }
+      ]
+    },
+    {
+      "name": "エレキDI：ペダルコンプ > 真空管プリ",
+      "slots": [
+        {
+          "type": "otacomp",
+          "preset": "エレキ：クリーンのサステイン"
+        },
+        {
+          "type": "tube610",
+          "preset": "エレキDI：明るく"
+        }
+      ]
+    },
+    {
+      "name": "エレキ：FET SUSTAIN で長く",
+      "slots": [
+        {
+          "type": "tube610",
+          "preset": "エレキDI：明るく"
+        },
+        {
+          "type": "fet76",
+          "preset": "サステイン：ギターを長く伸ばす"
+        }
+      ]
+    },
+    {
+      "name": "ベースDI：真空管＋光学",
+      "slots": [
+        {
+          "type": "tube610",
+          "preset": "ベースDI：真空管で太く"
+        },
+        {
+          "type": "opto2a",
+          "preset": "ベース：均一に"
+        }
+      ]
+    },
+    {
+      "name": "ドラム：パラレル・スマッシュ",
+      "slots": [
+        {
+          "type": "pre73",
+          "preset": "ドラム：自然なルーム"
+        },
+        {
+          "type": "fet76",
+          "preset": "パラレル：ドラムを潰して混ぜる"
+        }
+      ]
+    },
+    {
+      "name": "アコギ：真空管＋光学",
+      "slots": [
+        {
+          "type": "tube610",
+          "preset": "アコギ：きらびやか"
+        },
+        {
+          "type": "opto2a",
+          "preset": "アコギ：自然に"
+        }
+      ]
+    },
+    {
+      "name": "ミックスバス：真空管の接着",
+      "slots": [
+        {
+          "type": "opto2a",
+          "preset": "ミックスバス：ゆったり"
+        },
+        {
+          "type": "tube610",
+          "p": {
+            "input": 1,
+            "lowGain": 1.5,
+            "highGain": 1.5
+          }
+        }
+      ]
+    }
   ]
-}
-</script>
+}</script>
 <script id="dsp-src">
 // ============================================================================
-// VintageRack DSP core (JavaScript)  — Pre/EQ, FET Comp, Opto Leveler
+// VintageRack DSP core (JavaScript)  — Pre/EQ, Tube Pre/EQ, FET Comp, Opto Leveler, Tube Opto Comp, Pedal Comp
 // Shared by the AudioWorklet (audio) and the main thread (response curves).
 // The C++ (JUCE) version in /juce/Source/DSP.h is a line-by-line port of this.
 // ============================================================================
@@ -328,6 +1504,7 @@ var VR = (function () {
   const dbToLin = (d) => Math.pow(10, d / 20);
   const linToDb = (l) => 20 * Math.log10(Math.max(l, 1e-9));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const num = (v, d) => (v === undefined || v === null ? d : +v);
 
   // ---------------------------------------------------------------- specs
   const SPEC = {
@@ -344,9 +1521,21 @@ var VR = (function () {
     },
     fet76: {
       variants: ['Early (Blue)', 'Low-noise (Black)', 'Late (Silver)'],
-      ratios: ['4', '8', '12', '20', 'ALL'],
+      ratios: ['4', '8', '12', '20', 'ALL', 'OFF'],     // index 5 = OFF (circuit colour only, no compression)
+      modes: ['SINGLE', 'DUAL', 'SUSTAIN'],
     },
     opto3a: { variants: ['Opto'] },
+    tube610: {
+      variants: ['console', 'deluxe'],
+      labels: ['Console (100 Hz / 10 kHz)', 'Deluxe (3-point shelves)'],
+      inputs: ['MIC', 'LINE', 'HI-Z'],
+      gainSw: [-10, -5, 0, 5, 10],
+      low:  { 'console': [100], 'deluxe': [70, 100, 200] },
+      high: { 'console': [10000], 'deluxe': [4500, 7000, 10000] },
+      steps: [-9, -6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6, 9],
+    },
+    opto2a: { variants: ['Early', 'Mid', 'Late'], labels: ['Early (slowest)', 'Mid-60s (medium)', 'Late-60s (faster)'] },
+    otacomp: { variants: ['OTA'] },
   };
 
   // ---------------------------------------------------------------- circuit components ("CIRCUIT" panel)
@@ -402,6 +1591,51 @@ var VR = (function () {
       ],
     },
   };
+  CIRCUIT.tube610 = {
+    tube: [
+      { name: '12AX7 (NOS)', ceil: 1.0, b: 0.15, floor: -90 },
+      { name: '12AX7 (current)', ceil: 1.08, b: 0.12, floor: -92 },
+      { name: '5751 (lower gain)', ceil: 1.25, b: 0.08, floor: -95 },
+    ],
+    inX: [
+      { name: 'Vintage input transformer', fc: 80, lf: 1.0, d: 0.65, ceil: 1.9, b: 0.08, hp: 14, bumpF: 80, bumpG: 0.6, hsF: 16000, hsG: -0.8 },
+      { name: 'Current production', fc: 90, lf: 0.7, d: 0.5, ceil: 2.3, b: 0.06, hp: 10, bumpF: 80, bumpG: 0.4, hsF: 18000, hsG: -0.5 },
+      { name: 'Transformerless', fc: 90, lf: 0, d: 0.001, ceil: 3, b: 0, hp: 5, bumpF: 80, bumpG: 0, hsF: 20000, hsG: 0 },
+    ],
+    outX: [
+      { name: 'Vintage output transformer', fc: 110, lf: 0.6, d: 0.6, ceil: 2.6, b: 0.05, hsF: 15000, hsG: -0.7 },
+      { name: 'Current production', fc: 120, lf: 0.45, d: 0.45, ceil: 3.1, b: 0.04, hsF: 17000, hsG: -0.4 },
+      { name: 'Transformerless', fc: 120, lf: 0, d: 0.001, ceil: 4, b: 0, hsF: 20000, hsG: 0 },
+    ],
+  };
+  CIRCUIT.opto2a = {
+    cell: [
+      { name: 'T4 cell (new)', atk: 1.0, rel: 1.0, slow: 1.0 },
+      { name: 'T4 cell (aged)', atk: 1.25, rel: 1.3, slow: 1.6 },
+      { name: 'T4 cell (fast, modified)', atk: 0.7, rel: 0.7, slow: 0.5 },
+    ],
+    tube: [
+      { name: '12AX7 + 12BH7 (original)', ceil: 1.5, b: 0.16, pkG: 0.5, floor: -90 },
+      { name: 'Current production tubes', ceil: 1.7, b: 0.12, pkG: 0.3, floor: -93 },
+      { name: 'Solid-state output (mod)', ceil: 2.2, b: 0.04, pkG: 0, floor: -98 },
+    ],
+    outX: [
+      { name: 'Original transformer', fc: 100, lf: 1.0, d: 1.0, ceil: 2.8, b: 0.05, hp: 16, lsG: 0.4, hsF: 13000, hsG: -1.0 },
+      { name: 'Current transformer', fc: 110, lf: 0.75, d: 0.8, ceil: 3.3, b: 0.04, hp: 14, lsG: 0.2, hsF: 15000, hsG: -0.6 },
+      { name: 'Transformerless', fc: 110, lf: 0, d: 0.001, ceil: 4, b: 0, hp: 5, lsG: 0, hsF: 20000, hsG: 0 },
+    ],
+  };
+  CIRCUIT.otacomp = {
+    ota: [
+      { name: 'OTA 3080 (vintage)', ceil: 1.6, b: 0.04, floor: -84, k: 1.0 },
+      { name: 'OTA 3080 (later)', ceil: 1.8, b: 0.03, floor: -86, k: 0.9 },
+      { name: 'OTA 13700 (modern)', ceil: 2.2, b: 0.015, floor: -90, k: 0.8 },
+    ],
+    buf: [
+      { name: 'Transistor buffer (original)', ceil: 1.4, pkF: 900, pkG: 0.8, hsF: 6000, hsG: -1.5 },
+      { name: 'Op-amp buffer (modern)', ceil: 2.5, pkF: 900, pkG: 0, hsF: 12000, hsG: -0.4 },
+    ],
+  };
   // components each FET-comp model ships with: [fet, inX, out]
   const STD76 = [[1, 1, 1], [1, 2, 1], [2, 2, 2]];
 
@@ -417,10 +1651,15 @@ var VR = (function () {
              hiQ: 0, highFreq: 1, highGain: 0, lpf: 0, eqIn: 1, phase: 0, output: 0,
              analog: 1, cont: 0, hpfHz: 80, lowHz: 60, midHz: 1600, highHz: 12000, lpfHz: 22000,
              inX: 0, amp: 0, outX: 0, bias: 0, headroom: 24, iron: 100, age: 0, noise: 0 },
-    fet76: { variant: 1, input: 6, output: 0, attack: 3, release: 5, ratio: 0, analog: 1,
+    fet76: { variant: 1, input: 6, output: 0, attack: 3, release: 5, ratio: 0, analog: 1, mode: 0, scHpf: 0, dry: 0,
              fet: 0, inX: 0, out: 0, bias: 0, headroom: 24, detector: 50, iron: 100, age: 0, noise: 0 },
     opto3a: { peak: 40, gain: 50, limit: 0, hf: 0, analog: 1, cont: 0, scHz: 2500,
               cell: 0, amp: 0, outX: 0, memory: 50, headroom: 24, iron: 100, age: 0, noise: 0 },
+    tube610: { variant: 1, input: 1, imp: 0, gain: 2, level: 7, lowFreq: 1, lowGain: 0, highFreq: 2, highGain: 0, eqIn: 1, phase: 0, output: 0,
+               analog: 1, tube: 0, inX: 0, outX: 0, bias: 0, headroom: 24, iron: 100, age: 0, noise: 0 },
+    opto2a: { variant: 1, peak: 40, gain: 50, limit: 0, rel: 0, emph: 0, dry: 0, analog: 1,
+              cell: 0, tube: 0, outX: 0, memory: 50, bias: 0, headroom: 24, iron: 100, age: 0, noise: 0 },
+    otacomp: { sens: 50, output: 0, attack: 0, tone: 50, dry: 0, analog: 1, ota: 0, buf: 0, bias: 0, headroom: 24, age: 0, noise: 0 },
   };
 
   // ---------------------------------------------------------------- biquad
@@ -521,6 +1760,44 @@ var VR = (function () {
   function scFreq3a(p) { return p.cont ? p.scHz : 2500; }
   function design3aSC(p, fs) { return bqHighShelf(fs, Math.min(scFreq3a(p), fs * 0.45), 0.6, (p.hf / 100) * 10); }
 
+  // ---------------------------------------------------------------- Tube Pre/EQ (passive-style shelves + input impedance)
+  const step610 = (db) => { const st = SPEC.tube610.steps; let bi = 0; st.forEach((v, i) => { if (Math.abs(v - db) < Math.abs(st[bi] - db)) bi = i; }); return st[bi]; };
+  function freqs610(p) {
+    const v = SPEC.tube610.variants[p.variant | 0] || 'deluxe', lo = SPEC.tube610.low[v], hi = SPEC.tube610.high[v];
+    return { low: lo[Math.min(p.lowFreq | 0, lo.length - 1)], high: hi[Math.min(p.highFreq | 0, hi.length - 1)] };
+  }
+  const levelDb610 = (lv) => 4 * (lv - 7);     // LEVEL 0..10: 7 = unity, 10 = +12 dB, 0 = −28 dB
+  // input loading: MIC 500 Ω / 2 kΩ, HI-Z 47 kΩ / 2.2 MΩ (LINE: none)
+  function designImp610(p, fs) {
+    const inp = p.input | 0, z = p.imp | 0;
+    if (inp === 0) return z ? [bqPeak(fs, 5000, 0.7, 0.6)] : [bqLowShelf(fs, 150, 0.7, 0.8), bqHighShelf(fs, Math.min(9000, fs * 0.45), 0.6, -1.2)];
+    if (inp === 2) return z ? [bqPeak(fs, 4200, 1.2, 1.8)] : [bqHighShelf(fs, 3500, 0.6, -2.5)];
+    return [];
+  }
+  function design610(p, fs, skew = 1) {
+    const F = freqs610(p), lg = step610(+p.lowGain || 0), hg = step610(+p.highGain || 0);
+    return [
+      { id: 'imp', f: 0, secs: designImp610(p, fs) },
+      { id: 'low', f: F.low * skew, secs: Math.abs(lg) > 0.01 ? [bqLowShelf(fs, F.low * skew, 0.5, lg)] : [] },
+      { id: 'high', f: F.high * skew, secs: Math.abs(hg) > 0.01 ? [bqHighShelf(fs, Math.min(F.high * skew, fs * 0.45), 0.5, hg)] : [] },
+    ];
+  }
+  function response610(p, fs, freqs) {
+    const out = { bands: {}, total: new Array(freqs.length).fill(0) };
+    for (const b of design610(p, fs)) {
+      const arr = freqs.map((f) => b.secs.reduce((s, c) => s + bqMagDb(c, fs, f), 0));
+      out.bands[b.id] = arr;
+      if (p.eqIn || b.id === 'imp') arr.forEach((d, i) => (out.total[i] += d));
+    }
+    return out;
+  }
+  // Pedal comp TONE: high shelf at 2.5 kHz, ±6 dB (50 = flat)
+  function designTone(p, fs) { const g = (num(p.tone, 50) - 50) / 50 * 6; return Math.abs(g) > 0.01 ? bqHighShelf(fs, Math.min(2500, fs * 0.45), 0.6, g) : bqIdentity(); }
+  function responseTone(p, fs, freqs) { const c = designTone(p, fs); return freqs.map((f) => bqMagDb(c, fs, f)); }
+  // Tube opto side-chain emphasis (fixed 3 kHz)
+  function design2aSC(p, fs) { return bqHighShelf(fs, Math.min(3000, fs * 0.45), 0.6, (num(p.emph, 0) / 100) * 10); }
+  function response2aSC(p, fs, freqs) { const c = design2aSC(p, fs); return freqs.map((f) => bqMagDb(c, fs, f)); }
+
   // ---------------------------------------------------------------- analog coloration (small-signal)
   // Frequency fingerprint of the selected transformers / amp stages when ANALOG is on (shown on the map).
   function resolve76(p) {
@@ -552,6 +1829,23 @@ var VR = (function () {
       if (O.lsG) s.push(bqLowShelf(fs, 80, 0.7, O.lsG));
       if (A.pkG) s.push(bqPeak(fs, 2200, 0.7, A.pkG));
       if (O.hsG) s.push(hs(O.hsF, 0.5, O.hsG));
+    } else if (type === 'tube610') {
+      const C = CIRCUIT.tube610, X = C.inX[p.inX | 0] || C.inX[0], O = C.outX[p.outX | 0] || C.outX[0];
+      s.push(fo_HP(fs, X.hp));
+      if (X.bumpG) s.push(bqPeak(fs, X.bumpF, 0.8, X.bumpG));
+      if (X.hsG) s.push(hs(X.hsF, 0.5, X.hsG));
+      if (O.hsG) s.push(hs(O.hsF, 0.5, O.hsG));
+    } else if (type === 'opto2a') {
+      const C = CIRCUIT.opto2a, T = C.tube[p.tube | 0] || C.tube[0], O = C.outX[p.outX | 0] || C.outX[0];
+      s.push(fo_HP(fs, O.hp));
+      if (O.lsG) s.push(bqLowShelf(fs, 90, 0.7, O.lsG));
+      if (T.pkG) s.push(bqPeak(fs, 2800, 0.7, T.pkG));
+      if (O.hsG) s.push(hs(O.hsF, 0.5, O.hsG));
+    } else if (type === 'otacomp') {
+      const C = CIRCUIT.otacomp, B = C.buf[p.buf | 0] || C.buf[0];
+      s.push(fo_HP(fs, 12));
+      if (B.pkG) s.push(bqPeak(fs, B.pkF, 0.7, B.pkG));
+      if (B.hsG) s.push(hs(B.hsF, 0.5, B.hsG));
     }
     if (age > 0) s.push(hs(9000, 0.6, -1.5 * age));          // aged caps / tired iron: duller top
     return s;
@@ -621,7 +1915,6 @@ var VR = (function () {
     }
   }
   const noiseDb = (floor, noise, age) => floor + (noise - 50) * 0.4 + 6 * age;
-  const num = (v, d) => (v === undefined || v === null ? d : +v);
 
   // ================================================================ Pre / EQ
   class Pre73 {
@@ -676,27 +1969,29 @@ var VR = (function () {
     { atkScale: 1.0,  relScale: 1.0, knee: 6, thd: 0.06, bias: 0.10, thr: -18 },
     { atkScale: 0.9,  relScale: 0.9, knee: 4, thd: 0.035, bias: 0.06, thr: -19 },
   ];
-  class Fet76 {
-    constructor(fs) {
-      this.fs = fs; this.p = Object.assign({}, DEFAULTS.fet76); this.env = 0; this.grDb = 0; this.slow = 0; this.grMeter = 0; this.out = 0;
-      this.dc = [new DCBlock(fs), new DCBlock(fs)]; this.col = [[], []];
-      this.inX = [new Xfmr(), new Xfmr()]; this.outX = [new Xfmr(), new Xfmr()]; this.noise = [new Noise(fs, 23456), new Noise(fs, 24233)];
-      this.update();
+  // One FET compressor (detector + gain cell + Class-A line amp). Fet76 runs one, or two in series (DUAL / SUSTAIN).
+  // st: { input, output, attack, release, ratio, drive }
+  class FetCore {
+    constructor(fs, seedL, seedR) {
+      this.fs = fs; this.grDb = 0; this.slow = 0;
+      this.dc = [new DCBlock(fs), new DCBlock(fs)]; this.col = [[], []]; this.hp = [new Biquad(), new Biquad()];
+      this.inX = [new Xfmr(), new Xfmr()]; this.outX = [new Xfmr(), new Xfmr()]; this.noise = [new Noise(fs, seedL), new Noise(fs, seedR)];
     }
-    setParams(o) { Object.assign(this.p, o); this.update(); }
-    update() {
-      const p = this.p, v = FET_VAR[p.variant | 0] || FET_VAR[1], fs = this.fs;
-      const ta = 0.8 * Math.pow(0.02 / 0.8, (p.attack - 1) / 6) * v.atkScale;      // 800 µs → 20 µs (ms)
-      const tr = 1100 * Math.pow(50 / 1100, (p.release - 1) / 6) * v.relScale;    // 1100 ms → 50 ms
-      const all = (p.ratio | 0) === 4;
-      this.ratio = [4, 8, 12, 20, 20][p.ratio | 0];
-      this.knee = all ? 14 : v.knee * (p.ratio === 0 ? 1.4 : 1);
+    configure(p, st) {
+      const v = FET_VAR[p.variant | 0] || FET_VAR[1], fs = this.fs;
+      const ta = 0.8 * Math.pow(0.02 / 0.8, (st.attack - 1) / 6) * v.atkScale;      // 800 µs → 20 µs (ms)
+      const tr = 1100 * Math.pow(50 / 1100, (st.release - 1) / 6) * v.relScale;    // 1100 ms → 50 ms
+      const ri = clamp(st.ratio | 0, 0, 5), all = ri === 4;
+      this.off = ri === 5;                                 // OFF: no gain reduction, circuit colour only
+      this.ratio = [4, 8, 12, 20, 20, 4][ri];
+      this.knee = all ? 14 : v.knee * (ri === 0 ? 1.4 : 1);
       this.thr = v.thr + (all ? -2 : 0);
       this.aA = coef(all ? ta * 0.6 : ta, fs);
       this.trMs = all ? tr * 1.3 : tr;
-      this.all = all; this.v = v;
-      this.inG = dbToLin(p.input); this.outG = dbToLin(p.output);
+      this.all = all; this.v = v; this.drive = st.drive;
+      this.inG = dbToLin(st.input); this.outG = dbToLin(st.output);
       this.slowC = coef(400, fs);
+      this.scHpf = !!p.scHpf; const h = bqHP(fs, 100, 0.707); this.hp.forEach((x) => x.set(h));   // side-chain bass filter
       // circuit
       const r = resolve76(p), age = num(p.age, 0) / 100, iron = num(p.iron, 100) / 100, V = Math.pow(num(p.headroom, 24) / 24, 1.5), ceilAge = 1 - 0.25 * age;
       this.fetThd = r.fet.thd; this.fetBias = r.fet.bias * (1 + num(p.bias, 0) / 100) * r.out.b;
@@ -710,6 +2005,7 @@ var VR = (function () {
       setSecs(this.col, designAnalog('fet76', p, fs));
     }
     gain(xDb) { // static curve (dB of reduction, positive)
+      if (this.off) return 0;
       const T = this.thr, W = this.knee, R = this.ratio, o = xDb - T;
       let gr;
       if (2 * o < -W) gr = 0;
@@ -718,12 +2014,13 @@ var VR = (function () {
       if (this.all && o > 0) gr += 0.35 * o;              // "all buttons": over-compression (negative slope)
       return gr;
     }
-    process(L, R, n) {
-      const v = this.v; let peak = 0, grMax = 0;
+    process(L, R, n) {   // returns the largest gain reduction in this block
+      const v = this.v; let grMax = 0;
       for (let i = 0; i < n; i++) {
         let l = L[i] * this.inG, r = R[i] * this.inG;
         if (this.analog) { l = this.inX[0].process(l); r = this.inX[1].process(r); }   // input transformer
-        const lvl = linToDb(Math.max(Math.abs(l), Math.abs(r)));
+        const dl = this.scHpf ? this.hp[0].process(l) : l, dr = this.scHpf ? this.hp[1].process(r) : r;
+        const lvl = linToDb(Math.max(Math.abs(dl), Math.abs(dr)));
         const target = this.gain(lvl);
         // program-dependent release (DETECTOR): longer after sustained heavy reduction
         this.slow = this.slowC * this.slow + (1 - this.slowC) * this.grDb;
@@ -733,7 +2030,7 @@ var VR = (function () {
         let yl = l * g, yr = r * g;
         if (this.analog) {
           // FET gain cell + Class-A line amp: harmonics grow with gain reduction
-          const drive = v.thd * this.fetThd * (1 + this.grDb / 6) * (this.all ? 2.2 : 1);
+          const drive = v.thd * this.fetThd * (1 + this.grDb / 6) * (this.all ? 2.2 : 1) * this.drive;
           const b = v.bias * this.fetBias * (1 + this.grDb / 10);
           yl = sat(yl * (1 + drive), this.outCeil, b) / (1 + drive);
           yr = sat(yr * (1 + drive), this.outCeil, b) / (1 + drive);
@@ -742,8 +2039,51 @@ var VR = (function () {
         }
         yl = this.dc[0].process(yl) * this.outG; yr = this.dc[1].process(yr) * this.outG;
         L[i] = yl; R[i] = yr;
-        const a = Math.max(Math.abs(yl), Math.abs(yr)); if (a > peak) peak = a;
         if (this.grDb > grMax) grMax = this.grDb;
+      }
+      return grMax;
+    }
+  }
+  // FET compressor. MODE: SINGLE = one unit; DUAL = two units in series, both driven harder (knobs act on both);
+  // SUSTAIN = a fast-releasing 20:1 unit into a smoother 4:1 unit for long, even sustain. DRY blends the unprocessed input (parallel).
+  function fetStages(p) {
+    const m = p.mode | 0, r = clamp(p.ratio | 0, 0, 5), cl = (x) => clamp(x, 1, 7);
+    if (m === 1) return [{ input: p.input, output: 0, attack: p.attack, release: p.release, ratio: r, drive: 1.6 },
+                         { input: p.input - 12, output: p.output, attack: p.attack, release: p.release, ratio: r, drive: 1.6 }];
+    if (m === 2) return [{ input: p.input, output: 0, attack: p.attack, release: cl(p.release + 1.5), ratio: r === 5 ? 5 : 3, drive: 1 },
+                         { input: p.input - 6, output: p.output, attack: cl(p.attack - 1), release: cl(p.release - 1), ratio: r === 5 ? 5 : 0, drive: 1 }];
+    return [{ input: p.input, output: p.output, attack: p.attack, release: p.release, ratio: r, drive: 1 }];
+  }
+  class Fet76 {
+    constructor(fs) {
+      this.fs = fs; this.p = Object.assign({}, DEFAULTS.fet76); this.grMeter = 0; this.out = 0;
+      this.a = new FetCore(fs, 23456, 24233); this.b = new FetCore(fs, 25111, 26999);
+      this.dl = new Float32Array(256); this.dr = new Float32Array(256);
+      this.update();
+    }
+    setParams(o) { Object.assign(this.p, o); this.update(); }
+    update() {
+      const st = fetStages(this.p); this.st = st; this.nStages = st.length;
+      this.a.configure(this.p, st[0]); if (st.length > 1) this.b.configure(this.p, st[1]);
+      this.dryG = num(this.p.dry, 0) / 100;
+    }
+    gain(xDb) { return this.a.gain(xDb); }
+    // static transfer curve for the display (output dB, input gain normalised away)
+    curve(xin) {
+      const st = this.st; let gr = this.a.gain(xin + st[0].input);
+      if (this.nStages > 1) gr += this.b.gain(xin + st[0].input - gr + st[1].input);
+      return xin - gr;
+    }
+    process(L, R, n) {
+      let peak = 0, grMax = 0;
+      for (let o = 0; o < n; o += 256) {
+        const k = Math.min(256, n - o), l = L.subarray(o, o + k), r = R.subarray(o, o + k);
+        if (this.dryG > 0) for (let i = 0; i < k; i++) { this.dl[i] = l[i]; this.dr[i] = r[i]; }
+        let g = this.a.process(l, r, k);
+        if (this.nStages > 1) g += this.b.process(l, r, k);
+        if (this.dryG > 0) for (let i = 0; i < k; i++) { l[i] = l[i] + this.dryG * this.dl[i]; r[i] = r[i] + this.dryG * this.dr[i]; }
+        for (let i = 0; i < k; i++) { const a = Math.max(Math.abs(l[i]), Math.abs(r[i])); if (a > peak) peak = a; }
+        if (g > grMax) grMax = g;
       }
       this.grMeter = grMax; this.out = peak;
     }
@@ -787,6 +2127,7 @@ var VR = (function () {
       if (2 * Math.abs(o) <= W) return (1 - 1 / R) * (o + W / 2) * (o + W / 2) / (2 * W);
       return (1 - 1 / R) * o;
     }
+    curve(xin) { return xin - this.gain(xin + this.p.peak * 0.4); }
     process(L, R, n) {
       let peak = 0, grMax = 0; const fs = this.fs, cell = this.cell;
       for (let i = 0; i < n; i++) {
@@ -818,9 +2159,191 @@ var VR = (function () {
     meter() { return { gr: this.grMeter, out: this.out }; }
   }
 
+  // ================================================================ Tube Pre / EQ
+  // Two-stage tube mic/line preamp: GAIN switch drives the first tube stage, the passive-style shelves sit between
+  // the stages (boosts push the second stage harder), LEVEL sets how hard the second stage and output transformer work.
+  class Tube610 {
+    constructor(fs) {
+      this.fs = fs; this.p = Object.assign({}, DEFAULTS.tube610); this.out = 0;
+      this.ch = [0, 1].map((c) => ({ secs: [], dc: new DCBlock(fs), inX: new Xfmr(), outX: new Xfmr(), noise: new Noise(fs, 45678 + 911 * c) }));
+      this.update();
+    }
+    setParams(o) { Object.assign(this.p, o); this.update(); }
+    update() {
+      const p = this.p, fs = this.fs, C = CIRCUIT.tube610;
+      const T = C.tube[p.tube | 0] || C.tube[0], X = C.inX[p.inX | 0] || C.inX[0], O = C.outX[p.outX | 0] || C.outX[0];
+      const age = num(p.age, 0) / 100, iron = num(p.iron, 100) / 100, V = Math.pow(num(p.headroom, 24) / 24, 1.5), ceilAge = 1 - 0.25 * age;
+      this.analog = !!p.analog;
+      const ana = designAnalog('tube610', p, fs);
+      this.ch.forEach((ch, c) => {
+        let coefs = ana.slice();
+        for (const b of design610(p, fs, c ? 1 + 0.03 * age : 1)) if (p.eqIn || b.id === 'imp') coefs = coefs.concat(b.secs);
+        while (ch.secs.length < coefs.length) ch.secs.push(new Biquad());
+        ch.secs.length = coefs.length; coefs.forEach((k, i) => ch.secs[i].set(k));
+        ch.inX.set(X, fs, iron, ceilAge); ch.outX.set(O, fs, iron, ceilAge);
+        ch.noise.set(noiseDb(T.floor, num(p.noise, 0), age), this.analog && num(p.noise, 0) > 0);
+      });
+      const inp = p.input | 0;
+      this.d1 = inp === 0 ? 1.8 : inp === 2 ? 1.35 : 1.0;      // MIC: +30 dB of tube gain → hotter first stage
+      this.c1 = 1.5 * T.ceil * V * ceilAge; this.c2 = 1.8 * T.ceil * V * ceilAge;
+      this.b1 = T.b + num(p.bias, 0) / 100 * 0.3; this.b2 = this.b1 * 0.6;
+      this.inG = dbToLin(SPEC.tube610.gainSw[clamp(p.gain | 0, 0, 4)]) * (p.phase ? -1 : 1);
+      this.lvG = dbToLin(levelDb610(num(p.level, 7)));
+      this.outG = dbToLin(p.output);
+    }
+    process(L, R, n) {
+      let peak = 0; const d1 = this.d1;
+      for (let c = 0; c < 2; c++) {
+        const buf = c ? R : L, ch = this.ch[c], secs = ch.secs, ns = secs.length;
+        for (let i = 0; i < n; i++) {
+          let x = buf[i] * this.inG;
+          if (this.analog) { x = ch.inX.process(x); x = sat(x * d1, this.c1, this.b1) / d1; }       // input transformer → first tube stage
+          for (let k = 0; k < ns; k++) x = secs[k].process(x);
+          x *= this.lvG;
+          if (this.analog) { x = sat(x, this.c2, this.b2); x = ch.outX.process(x); x += ch.noise.next(); }   // second stage → output transformer
+          x = ch.dc.process(x) * this.outG;
+          buf[i] = x; const a = Math.abs(x); if (a > peak) peak = a;
+        }
+      }
+      this.out = peak;
+    }
+    meter() { return { out: this.out }; }
+  }
+
+  // ================================================================ Tube opto compressor
+  // T4-style cell: ~10 ms attack, 50 % release in ≈60 ms, the rest 1–15 s depending on how long and hard it worked.
+  // Tube make-up stage and output transformer. COMP 4:1 / LIMIT 12:1, STOCK / FAST release, DRY blend.
+  const VAR2A = [{ atk: 1.2, rel: 1.3, slow: 1.6 }, { atk: 1.0, rel: 1.0, slow: 1.0 }, { atk: 0.85, rel: 0.75, slow: 0.6 }];
+  class Opto2A {
+    constructor(fs) {
+      this.fs = fs; this.p = Object.assign({}, DEFAULTS.opto2a); this.fast = 0; this.slowS = 0; this.mem = 0; this.grMeter = 0; this.out = 0;
+      this.sc = [new Biquad(), new Biquad()]; this.dc = [new DCBlock(fs), new DCBlock(fs)]; this.col = [[], []];
+      this.outX = [new Xfmr(), new Xfmr()]; this.noise = [new Noise(fs, 67890), new Noise(fs, 68411)];
+      this.update();
+    }
+    setParams(o) { Object.assign(this.p, o); this.update(); }
+    update() {
+      const p = this.p, fs = this.fs, C = CIRCUIT.opto2a, V2 = VAR2A[p.variant | 0] || VAR2A[1];
+      const c = design2aSC(p, fs); this.sc.forEach((b) => b.set(c));
+      this.scG = dbToLin(p.peak * 0.3);                     // Peak Reduction: 0..30 dB of side-chain drive
+      this.outG = dbToLin((p.gain - 50) * 0.5);
+      this.ratio = p.limit ? 12 : 4; this.knee = p.limit ? 8 : 14; this.thr = -10;
+      const cell = C.cell[p.cell | 0] || C.cell[0], T = C.tube[p.tube | 0] || C.tube[0], O = C.outX[p.outX | 0] || C.outX[0];
+      const fastRel = !!p.rel;
+      this.atkK = cell.atk * V2.atk;
+      this.relFast = coef(60 / Math.log(6) * cell.rel * V2.rel * (fastRel ? 0.5 : 1), fs);
+      this.slowK = cell.slow * V2.slow * (fastRel ? 0.35 : 1);
+      this.memA = coef(2500, fs); this.memR = coef(10000, fs);
+      this.memScale = num(p.memory, 50) / 50;
+      const age = num(p.age, 0) / 100, iron = num(p.iron, 100) / 100, V = Math.pow(num(p.headroom, 24) / 24, 1.5), ceilAge = 1 - 0.25 * age;
+      this.ampCeil = T.ceil * V * ceilAge; this.ampBias = T.b + num(p.bias, 0) / 100 * 0.25;
+      this.analog = !!p.analog;
+      for (let k = 0; k < 2; k++) {
+        this.outX[k].set(O, fs, iron, ceilAge);
+        this.noise[k].set(noiseDb(T.floor, num(p.noise, 0), age), this.analog && num(p.noise, 0) > 0);
+      }
+      setSecs(this.col, designAnalog('opto2a', p, fs));
+      this.dryG = num(p.dry, 0) / 100;
+    }
+    gain(xDb) {
+      const T = this.thr, W = this.knee, R = this.ratio, o = xDb - T;
+      if (2 * o < -W) return 0;
+      if (2 * Math.abs(o) <= W) return (1 - 1 / R) * (o + W / 2) * (o + W / 2) / (2 * W);
+      return (1 - 1 / R) * o;
+    }
+    curve(xin) { return xin - this.gain(xin + this.p.peak * 0.3); }
+    process(L, R, n) {
+      let peak = 0, grMax = 0; const fs = this.fs;
+      for (let i = 0; i < n; i++) {
+        const xl = L[i], xr = R[i];
+        const sl = this.sc[0].process(xl * this.scG), sr = this.sc[1].process(xr * this.scG);
+        const t = this.gain(linToDb(Math.max(Math.abs(sl), Math.abs(sr))));
+        const atk = coef(clamp(10 * 6 / (6 + Math.max(t - this.fast, 0)), 2, 12) * this.atkK, fs);
+        const memTarget = clamp(this.slowS / 12, 0, 1);
+        this.mem = memTarget > this.mem ? this.memA * this.mem + (1 - this.memA) * memTarget : this.memR * this.mem + (1 - this.memR) * memTarget;
+        const relSlow = coef((400 + 4000 * this.mem * this.memScale) * this.slowK, fs);    // ≈1–15 s
+        this.fast = t > this.fast ? atk * this.fast + (1 - atk) * t : this.relFast * this.fast + (1 - this.relFast) * t;
+        this.slowS = t > this.slowS ? atk * this.slowS + (1 - atk) * t : relSlow * this.slowS + (1 - relSlow) * t;
+        const gr = 0.6 * this.fast + 0.4 * this.slowS;
+        const g = dbToLin(-gr) * this.outG;
+        let yl = xl * g, yr = xr * g;
+        if (this.analog) {
+          yl = sat(yl, this.ampCeil, this.ampBias); yr = sat(yr, this.ampCeil, this.ampBias);   // tube make-up stage
+          yl = runSecs(this.col[0], this.outX[0].process(yl)) + this.noise[0].next();
+          yr = runSecs(this.col[1], this.outX[1].process(yr)) + this.noise[1].next();
+        }
+        yl = this.dc[0].process(yl) + this.dryG * xl; yr = this.dc[1].process(yr) + this.dryG * xr;
+        L[i] = yl; R[i] = yr;
+        const a = Math.max(Math.abs(yl), Math.abs(yr)); if (a > peak) peak = a;
+        if (gr > grMax) grMax = gr;
+      }
+      this.grMeter = grMax; this.out = peak;
+    }
+    meter() { return { gr: this.grMeter, out: this.out }; }
+  }
+
+  // ================================================================ OTA pedal compressor
+  // Feedback design: the envelope of the OUTPUT steers an OTA gain cell, g = 1 / (1 + (K·env)²) → about 3:1 and
+  // long, singing sustain. SENS = level into the OTA, ATTACK normal / fast, TONE = 2.5 kHz shelf, DRY blend.
+  class OtaComp {
+    constructor(fs) {
+      this.fs = fs; this.p = Object.assign({}, DEFAULTS.otacomp); this.env = 0; this.grMeter = 0; this.out = 0;
+      this.dc = [new DCBlock(fs), new DCBlock(fs)]; this.col = [[], []]; this.tone = [new Biquad(), new Biquad()];
+      this.noise = [new Noise(fs, 56789), new Noise(fs, 57391)];
+      this.update();
+    }
+    setParams(o) { Object.assign(this.p, o); this.update(); }
+    update() {
+      const p = this.p, fs = this.fs, C = CIRCUIT.otacomp, O = C.ota[p.ota | 0] || C.ota[0], B = C.buf[p.buf | 0] || C.buf[0];
+      const age = num(p.age, 0) / 100, V = Math.pow(num(p.headroom, 24) / 24, 1.5), ceilAge = 1 - 0.25 * age;
+      this.pre = dbToLin(p.sens * 0.3);
+      this.K = 10 * O.k;
+      this.aA = coef((p.attack ? 1 : 6) * (1 + 0.5 * age), fs); this.aR = coef(350 * (1 + 0.5 * age), fs);
+      this.otaCeil = O.ceil * V * ceilAge; this.otaBias = O.b + num(p.bias, 0) / 100 * 0.2;
+      this.bufCeil = B.ceil * V * ceilAge;
+      this.analog = !!p.analog;
+      const tc = designTone(p, fs); this.tone.forEach((b) => b.set(tc));
+      for (let k = 0; k < 2; k++) this.noise[k].set(noiseDb(O.floor + p.sens * 0.15, num(p.noise, 0), age), this.analog && num(p.noise, 0) > 0);
+      setSecs(this.col, designAnalog('otacomp', p, fs));
+      this.dryG = num(p.dry, 0) / 100; this.outG = dbToLin(p.output);
+    }
+    // steady state of the feedback loop: y + K²y³ = x → gain reduction (dB) for a level after SENS
+    gain(xDb) {
+      const x = dbToLin(xDb), K2 = this.K * this.K;
+      let y = Math.min(x, Math.cbrt(x / K2));
+      for (let i = 0; i < 30; i++) y -= (K2 * y * y * y + y - x) / (3 * K2 * y * y + 1);
+      return xDb - linToDb(y);
+    }
+    curve(xin) { const x = xin + this.p.sens * 0.3; return x - this.gain(x); }   // SENS raises the level: shown as it is
+    process(L, R, n) {
+      let peak = 0, grMax = 0;
+      for (let i = 0; i < n; i++) {
+        const xl = L[i], xr = R[i];
+        let ul = xl, ur = xr;
+        if (this.analog) { ul = sat(ul, this.otaCeil, this.otaBias); ur = sat(ur, this.otaCeil, this.otaBias); }   // OTA input pair
+        ul *= this.pre; ur *= this.pre;
+        const ke = this.K * this.env, g = 1 / (1 + ke * ke);
+        let yl = ul * g, yr = ur * g;
+        const lv = Math.max(Math.abs(yl), Math.abs(yr));
+        this.env = lv > this.env ? this.aA * this.env + (1 - this.aA) * lv : this.aR * this.env + (1 - this.aR) * lv;
+        if (this.analog) {
+          yl = sat(yl, this.bufCeil, 0.02); yr = sat(yr, this.bufCeil, 0.02);                           // output buffer
+          yl = runSecs(this.col[0], yl) + this.noise[0].next(); yr = runSecs(this.col[1], yr) + this.noise[1].next();
+        }
+        yl = this.tone[0].process(yl); yr = this.tone[1].process(yr);
+        yl = this.dc[0].process(yl) * this.outG + this.dryG * xl; yr = this.dc[1].process(yr) * this.outG + this.dryG * xr;
+        L[i] = yl; R[i] = yr;
+        const a = Math.max(Math.abs(yl), Math.abs(yr)); if (a > peak) peak = a;
+        const gr = 20 * Math.log10(1 + ke * ke); if (gr > grMax) grMax = gr;
+      }
+      this.grMeter = grMax; this.out = peak;
+    }
+    meter() { return { gr: this.grMeter, out: this.out }; }
+  }
+
   // ================================================================ Rack: any number of modules, any order
-  // slots: [{ uid, type: 'pre73'|'fet76'|'opto3a', on, p }]
-  const MAKERS = { pre73: Pre73, fet76: Fet76, opto3a: Opto3A };
+  // slots: [{ uid, type: 'pre73'|'tube610'|'fet76'|'opto3a'|'opto2a'|'otacomp', on, p }]
+  const MAKERS = { pre73: Pre73, tube610: Tube610, fet76: Fet76, opto3a: Opto3A, opto2a: Opto2A, otacomp: OtaComp };
   class Rack {
     constructor(fs) { this.fs = fs; this.slots = []; this.byUid = new Map(); this.inPk = 0; this.outPk = 0; }
     setSlots(list) {
@@ -858,7 +2381,9 @@ var VR = (function () {
     return { h, thd: Math.sqrt(sum) / h1 * 100, gr: m.grMeter || 0 };
   }
 
-  return { CIRCUIT, STD76, resolve76, harmonics, SPEC, DEFAULTS, CONT, Rack, Pre73, Fet76, Opto3A, response73, response3aSC, responseAnalog, design73, designAnalog, freqs73, scFreq3a, dbToLin, linToDb, bqMagDb };
+  return { CIRCUIT, STD76, resolve76, harmonics, SPEC, DEFAULTS, CONT, Rack, MAKERS, Pre73, Tube610, Fet76, Opto3A, Opto2A, OtaComp, fetStages,
+           response73, response3aSC, response610, response2aSC, responseTone, responseAnalog, design73, design610, designAnalog, freqs73, freqs610,
+           step610, levelDb610, scFreq3a, dbToLin, linToDb, bqMagDb };
 })();
 if (typeof module !== 'undefined') module.exports = VR;
 
@@ -875,16 +2400,23 @@ const MAX_SLOTS = 12;
 
 // ------------------------------------------------------------------ state
 const MOD_INFO = {
-  pre73:  { title: 'Pre / EQ', sub: 'マイクプリ＋3バンド・インダクター EQ' },
-  fet76:  { title: 'FET Comp', sub: 'FET ピークリミッター' },
-  opto3a: { title: 'Opto Leveler', sub: '光学式レベラー（ソリッドステート）' },
+  pre73:   { title: 'Pre / EQ', sub: 'マイクプリ＋3バンド・インダクター EQ' },
+  tube610: { title: 'Tube Pre', sub: '真空管マイクプリ＋シェルビング EQ' },
+  fet76:   { title: 'FET Comp', sub: 'FET ピークリミッター' },
+  opto3a:  { title: 'Opto Leveler', sub: '光学式レベラー（ソリッドステート）' },
+  opto2a:  { title: 'Tube Opto', sub: '真空管・光学式コンプレッサー' },
+  otacomp: { title: 'Pedal Comp', sub: 'OTA ペダル・コンプレッサー' },
 };
+const COMP_TYPES = ['fet76', 'opto3a', 'opto2a', 'otacomp'];
 const ANALOG_DESC = {
   pre73: '入出力トランスと Class-A 回路：60 Hz 付近がわずかに膨らみ（+0.7 dB）、18 kHz 以上がなだらかに下がり、レベルを上げるほど偶数・奇数倍音が増えます',
   fet76: ['Early：低域が太く（45 Hz +0.6 dB）高域が早めに丸まる（11 kHz〜 −1.2 dB）。倍音多め',
           'Low-noise：3 kHz にわずかな張り、15 kHz〜 −0.6 dB。標準的な倍音',
           'Late：5 kHz 付近が明るく（+0.6 dB）、倍音少なめでクリーン寄り'],
   opto3a: 'ソリッドステート回路：2.2 kHz 付近が前に出て（+0.8 dB）、80 Hz 以下と 14 kHz 以上がわずかに控えめ。軽い倍音',
+  tube610: '真空管 2 段＋入出力トランス：80 Hz 付近にわずかな厚み、15 kHz 以上がなだらかに下がり、偶数倍音が豊か。GAIN と LEVEL で歪み方が変わります',
+  opto2a: '真空管の出力段＋トランス：90 Hz 以下がわずかに太く（+0.4 dB）、2.8 kHz に軽い張り、13 kHz 以上が丸い。温かい倍音',
+  otacomp: 'ペダルの回路：OTA の軽い歪み、900 Hz 付近が少し前に出て 6 kHz 以上が丸い。SENS を上げるほどヒスノイズも増えます',
 };
 const PRESETS = JSON.parse(document.getElementById('presets-src').textContent);
 const modPreset = (type, name) => (PRESETS.module[type].find((x) => x.name === name) || { p: {} }).p;
@@ -905,8 +2437,22 @@ const COMP_DESC = {
     amp: ['オリジナルのディスクリート回路。中域が前に出る', '後期の IC 回路。クリーン'],
     outX: ['オリジナルの出力トランス', '現行の出力トランス', 'トランスなし'],
   },
+  tube610: {
+    tube: ['NOS の 12AX7。偶数倍音が豊かで太い', '現行の 12AX7。標準的な倍音', '低ゲイン管 5751。歪みにくく素直'],
+    inX: ['ヴィンテージ入力トランス。低域に厚みがあり、押すと豊かに歪む', '現行の入力トランス。控えめ', 'トランスなし。クセも歪みもほぼなし'],
+    outX: ['ヴィンテージ出力トランス。高域が少し丸い', '現行の出力トランス', 'トランスなし'],
+  },
+  opto2a: {
+    cell: ['新品の T4 セル', '古いセル。反応が遅く、リリースが長くなる', '改造の高速セル。反応が速く、リリースも短い'],
+    tube: ['オリジナルの真空管構成。中域に張りがあり倍音が豊か', '現行の真空管。やや控えめ', 'ソリッドステート出力に改造。クリーン'],
+    outX: ['オリジナルの出力トランス。低域が太く高域が丸い', '現行の出力トランス', 'トランスなし'],
+  },
+  otacomp: {
+    ota: ['ヴィンテージの OTA。荒めでノイズ多め', '後期の OTA。標準的', '現代の OTA。クリーンで静か'],
+    buf: ['オリジナルのトランジスタ出力。中域が前に出て高域が丸い', 'オペアンプ出力。明るくクリーン'],
+  },
 };
-const COMP_LABEL = { inX: '入力トランス', amp: '増幅回路', outX: '出力トランス', fet: 'FET', out: '出力段', cell: '光学セル' };
+const COMP_LABEL = { inX: '入力トランス', amp: '増幅回路', outX: '出力トランス', fet: 'FET', out: '出力段', cell: '光学セル', tube: '真空管', ota: 'OTA', buf: '出力バッファ' };
 const KNOB_DESC = {
   bias: 'BIAS：トランジスタのバイアス。プラスで偶数倍音（太さ・甘さ）が増え、マイナスで減ります',
   headroom: 'HEADROOM：電源電圧（18〜30 V）。下げるほど早く飽和して歪みやすくなります',
@@ -916,6 +2462,15 @@ const KNOB_DESC = {
   detector: 'DETECTOR：検出回路のプログラム依存度。上げるほど、長く圧縮したあとのリリースが遅くなります',
   memory: 'MEMORY：光学セルの記憶効果。上げるほど、長く圧縮したあとのリリースが遅くなります',
 };
+// tube and pedal modules explain BIAS / HEADROOM in their own terms
+const KNOB_DESC_T = {
+  tube: { bias: 'BIAS：真空管のバイアス。プラスで偶数倍音（太さ・甘さ）が増え、マイナスで減ります',
+          headroom: 'HEADROOM：B+ 電圧（180〜300 V）。下げるほど早く飽和して歪みやすくなります' },
+  otacomp: { bias: 'BIAS：OTA のオフセット。プラスで偶数倍音が増え、マイナスで減ります',
+             headroom: 'HEADROOM：電源電圧（6.8〜11.3 V、9 V 標準）。電池が弱ったように下げると、早く歪んで潰れます' },
+};
+const knobDesc = (type, key) => ((type === 'tube610' || type === 'opto2a' ? KNOB_DESC_T.tube : type === 'otacomp' ? KNOB_DESC_T.otacomp : {})[key]) || KNOB_DESC[key];
+const dryFmt = (v) => v ? Math.round(v) + ' %' : 'OFF';
 let uidSeq = 1;
 const newSlot = (type, p) => ({ uid: 's' + (uidSeq++), type, on: true, p: Object.assign({}, VR.DEFAULTS[type], p || {}) });
 let state = {
@@ -1192,13 +2747,25 @@ const builders = {
     const kOut = knob({ label: 'Output', hl: dyn, min: -24, max: 24, step: 0.5, get: get('output'), set: set('output'), fmt: sdb, def: 0, desc: () => `OUTPUT：出力レベル${p.analog ? '。上げるほど歪みも増えます' : ''}` });
     const kA = knob({ label: 'Attack', hl: dyn, min: 1, max: 7, step: 0.1, get: get('attack'), set: set('attack'), fmt: () => atkUs() + ' µs', def: 3, desc: () => `ATTACK：7 が最速（20 µs）、1 が最遅（800 µs）。現在 ${atkUs()} µs` });
     const kR = knob({ label: 'Release', hl: dyn, min: 1, max: 7, step: 0.1, get: get('release'), set: set('release'), fmt: () => relMs() + ' ms', def: 5, desc: () => `RELEASE：7 が最速（50 ms）、1 が最遅（1.1 s）。現在 ${relMs()} ms` });
-    const rbox = document.createElement('div'); rbox.className = 'ratio'; rbox.innerHTML = '<div class="lab">RATIO</div>';
-    const rbs = SPEC.fet76.ratios.map((r, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn tbtn'; b.textContent = r === 'ALL' ? 'ALL' : r + ':1';
-      b.title = r === 'ALL' ? '全ボタン押し：過圧縮でアグレッシブな歪み' : `${r}:1`;
-      b.addEventListener('click', () => { p.ratio = i; rbs.forEach((x, j) => x.classList.toggle('on', j === i)); changed(s); }); rbox.append(b); return b; });
-    rbs.forEach((x, j) => x.classList.toggle('on', j === p.ratio));
+    const kDry = knob({ label: 'Dry', hl: dyn, min: 0, max: 100, step: 1, get: () => p.dry || 0, set: set('dry'), fmt: dryFmt, def: 0,
+      desc: () => `DRY：原音を混ぜるパラレル・コンプ。100 % で原音を等倍でミックス（圧縮音の音量は OUTPUT）。現在 ${dryFmt(p.dry || 0)}` });
+    const btnRow = (cls, label, items, key) => {
+      const box = document.createElement('div'); box.className = 'ratio ' + cls; box.innerHTML = `<div class="lab">${label}</div>`;
+      const bs = items.map(([i, text, title]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn tbtn'; b.textContent = text;
+        b.addEventListener('click', () => { p[key] = i; bs.forEach((x) => x.classList.toggle('on', +x.dataset.i === i)); changed(s); setHint(dyn, title); });
+        b.addEventListener('pointerenter', () => setHint(dyn, title)); b.addEventListener('pointerleave', () => setHint(null));
+        b.dataset.i = i; box.append(b); return b; });
+      bs.forEach((x) => x.classList.toggle('on', +x.dataset.i === (p[key] | 0)));
+      return box;
+    };
+    const rbox = btnRow('', 'RATIO', [[5, 'OFF', 'OFF：圧縮せず、回路（トランス・アンプ）の色付けだけを加えます'], [0, '4:1', 'RATIO 4:1'], [1, '8:1', 'RATIO 8:1'],
+      [2, '12:1', 'RATIO 12:1'], [3, '20:1', 'RATIO 20:1'], [4, 'ALL', 'ALL：全ボタン押し。過圧縮でアグレッシブな歪み']], 'ratio');
+    const mbox = btnRow('modes', 'MODE', [[0, 'SINGLE', 'SINGLE：1 台の FET コンプ'],
+      [1, 'DUAL', 'DUAL：2 台を直列に。どちらも同じつまみで動き、押し込んだ歪みと密度が加わります（2 台目の INPUT は −12 dB）'],
+      [2, 'SUSTAIN', 'SUSTAIN：速いリリースの 20:1 から、なめらかな 4:1 へ直列に。ギターの長いサステインに']], 'mode');
+    const tSc = toggle('SC HPF', () => p.scHpf, set('scHpf'), dyn, () => 'SC HPF：検出回路だけ 100 Hz 以下をカット。ベースやキックで過剰に潰れるのを防ぎます（音そのものの EQ は変わりません）');
     face.querySelector('.variant').addEventListener('change', (e) => { p.variant = +e.target.value; changed(s); });
-    face.querySelector('.controls').append(group('', null, [kIn, kOut]), group('', null, [kA, kR]), rbox, dynDisplay(s.uid));
+    face.querySelector('.controls').append(group('', null, [kIn, kOut]), group('', null, [kA, kR]), rbox, mbox, group('', null, [kDry, col(tSc)]), dynDisplay(s.uid));
   },
   opto3a(s, face) {
     const p = s.p, set = (k) => (v) => { p[k] = v; changed(s); }, get = (k) => () => p[k];
@@ -1216,6 +2783,82 @@ const builders = {
     bC.classList.toggle('on', !p.limit); bL.classList.toggle('on', !!p.limit);
     face.querySelector('.controls').append(group('', null, [kPR, kG]), col(bC, bL), group('SIDECHAIN', sc, kids), dynDisplay(s.uid));
   },
+  tube610(s, face) {
+    const p = s.p, U = s.uid, set = (k) => (v) => { p[k] = v; changed(s); }, get = (k) => () => p[k];
+    const T = SPEC.tube610, deluxe = () => (p.variant | 0) === 1, F = () => VR.freqs610(p), hlOf = (band) => ({ uid: U, band });
+    const gDb = () => T.gainSw[p.gain | 0] + (p.input === 0 ? 50 : 0);
+    const kGain = knob({ label: 'Gain', hl: hlOf('imp'), list: T.gainSw.map(String), get: get('gain'), set: set('gain'), def: 2, fmt: () => (gDb() > 0 ? '+' : '') + gDb() + ' dB',
+      desc: () => 'GAIN：1 段目の真空管の増幅量（5 dB ステップ）。' + (p.analog ? '上げて LEVEL を下げると、1 段目が歪んだ太い音に。' : 'ANALOG オフのため倍音は加わりません。') + (p.input === 0 ? 'MIC は真空管のゲインが +30 dB 加わり、より歪みやすくなります' : '') });
+    const kLevel = knob({ label: 'Level', hl: hlOf('imp'), min: 0, max: 10, step: 0.1, get: get('level'), set: set('level'), def: 7, fmt: (v) => (+v).toFixed(1),
+      desc: () => `LEVEL：2 段目の真空管と出力トランスに送る量（7 で等倍、10 で +12 dB）。上げるほど 2 段目が歪みます。現在 ${sdb(VR.levelDb610(p.level))}` });
+    const stepL = T.steps.map((v) => (v > 0 ? '+' : '') + v);
+    const kLF = knob({ label: 'Freq', hl: hlOf('low'), list: T.low.deluxe.map(hz), get: () => deluxe() ? p.lowFreq : 1, set: set('lowFreq'), def: 1,
+      desc: () => `LOW FREQ（Deluxe）：低域シェルフを 70 / 100 / 200 Hz から選択（Console は 100 Hz 固定）。現在 ${hz(F().low)}` });
+    const kLG = knob({ label: 'Gain', hl: hlOf('low'), list: stepL, get: () => Math.max(0, T.steps.indexOf(VR.step610(p.lowGain))), set: (i) => { p.lowGain = T.steps[i]; changed(s); }, def: 5,
+      fmt: () => sdb(VR.step610(p.lowGain)), desc: () => `LOW：${hz(F().low)} 以下を ${sdb(VR.step610(p.lowGain))}（±1.5〜9 dB のステップ・シェルフ）。ブーストすると 2 段目の真空管がより押されます` });
+    const kHF = knob({ label: 'Freq', hl: hlOf('high'), list: T.high.deluxe.map(hz), get: () => deluxe() ? p.highFreq : 2, set: set('highFreq'), def: 2,
+      desc: () => `HIGH FREQ（Deluxe）：高域シェルフを 4.5 / 7 / 10 kHz から選択（Console は 10 kHz 固定）。現在 ${hz(F().high)}` });
+    const kHG = knob({ label: 'Gain', hl: hlOf('high'), list: stepL, get: () => Math.max(0, T.steps.indexOf(VR.step610(p.highGain))), set: (i) => { p.highGain = T.steps[i]; changed(s); }, def: 5,
+      fmt: () => sdb(VR.step610(p.highGain)), desc: () => `HIGH：${hz(F().high)} 以上を ${sdb(VR.step610(p.highGain))}（ステップ・シェルフ）` });
+    if (!deluxe()) { kLF.classList.add('disabled'); kHF.classList.add('disabled'); }
+    const kOut = knob({ label: 'Output', min: -24, max: 12, step: 0.5, get: get('output'), set: set('output'), fmt: sdb, def: 0, desc: () => `OUTPUT：出力レベル ${sdb(p.output)}` });
+    const inDesc = ['MIC：マイク入力。真空管のゲインが +30 dB 加わり、1 段目が歪みやすくなります（GAIN 表示は +40〜+60 dB）', 'LINE：ライン入力。いちばんクリーン',
+      'HI-Z：楽器入力（ギター・ベースの DI）。真空管に直接入り、少し歪みやすくなります'];
+    const ins = T.inputs.map((name, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn tbtn' + (p.input === i ? ' on' : ''); b.textContent = name;
+      b.addEventListener('click', () => { p.input = i; changed(s); buildRack(); setHint(hlOf('imp'), inDesc[i]); });
+      b.addEventListener('pointerenter', () => setHint(hlOf('imp'), inDesc[i])); b.addEventListener('pointerleave', () => setHint(null)); return b; });
+    const impName = () => p.input === 0 ? (p.imp ? '2k' : '500') : p.input === 2 ? (p.imp ? '2.2M' : '47k') : 'IMP';
+    const tImp = toggle(impName(), get('imp'), (v) => { p.imp = v; changed(s); tImp.textContent = impName(); }, hlOf('imp'), () =>
+      p.input === 0 ? 'IMP（MIC）：オフ 500 Ω＝マイクに負荷がかかり低域が太く高域が丸い／オン 2 kΩ＝開放的で 5 kHz 付近が明るい'
+      : p.input === 2 ? 'IMP（HI-Z）：オフ 47 kΩ＝ピックアップに負荷がかかり高域が丸い／オン 2.2 MΩ＝4 kHz 付近のきらめきが出る'
+      : 'IMP：MIC と HI-Z のときに入力インピーダンスを切り替えます（LINE では無効）');
+    if (p.input === 1) tImp.classList.add('disabled');
+    const tPh = toggle('Ø', get('phase'), set('phase'));
+    const tEq = toggle('EQ IN', get('eqIn'), set('eqIn'), null, () => 'EQ IN：オフで EQ をバイパス（入力負荷のクセは残ります）');
+    face.querySelector('.controls').append(
+      group('INPUT', hlOf('imp'), [col(...ins), col(tImp, tPh)]), group('PRE', hlOf('imp'), [kGain, kLevel]),
+      group('LOW', hlOf('low'), [kLF, kLG]), group('HIGH', hlOf('high'), [kHF, kHG]), group('', null, [col(tEq), kOut]));
+    face.querySelector('.variant').addEventListener('change', (e) => { p.variant = +e.target.value; changed(s); buildRack(); });
+  },
+  opto2a(s, face) {
+    const p = s.p, set = (k) => (v) => { p[k] = v; changed(s); }, get = (k) => () => p[k];
+    const dyn = { uid: s.uid, band: 'dyn' }, sc = { uid: s.uid, band: 'sc' };
+    const kPR = knob({ label: 'Peak Red.', hl: dyn, min: 0, max: 100, step: 1, get: get('peak'), set: set('peak'), def: 40,
+      desc: () => 'PEAK REDUCTION：かかり具合。上げるほど深く圧縮。光学セルなので、アタックは約 10 ms とゆっくり、リリースは 2 段階（すぐ半分戻り、残りは 1〜15 秒）' });
+    const kG = knob({ label: 'Gain', hl: dyn, min: 0, max: 100, step: 1, get: get('gain'), set: set('gain'), def: 50, fmt: (v) => sdb((v - 50) * 0.5), desc: () => `GAIN：真空管のメイクアップゲイン ${sdb((p.gain - 50) * 0.5)}` });
+    const kE = knob({ label: 'HF Emph', hl: sc, min: 0, max: 100, step: 1, get: get('emph'), set: set('emph'), def: 0, fmt: (v) => v ? '+' + (v / 10).toFixed(1) + ' dB' : 'FLAT',
+      desc: () => `HF EMPH：検出回路だけに 3 kHz 以上のシェルフ（+${(p.emph / 10).toFixed(1)} dB）を足し、歯擦音や高域で強めに反応させます（点線）` });
+    const kDry = knob({ label: 'Dry', hl: dyn, min: 0, max: 100, step: 1, get: get('dry'), set: set('dry'), fmt: dryFmt, def: 0,
+      desc: () => `DRY：原音を混ぜるパラレル・コンプ。100 % で原音を等倍でミックス（圧縮音の音量は GAIN）。現在 ${dryFmt(p.dry)}` });
+    const pair = (key, a, b, da, db) => { const x = document.createElement('button'), y = document.createElement('button');
+      [x, y].forEach((bt, i) => { bt.type = 'button'; bt.className = 'btn tbtn'; bt.textContent = i ? b : a; const d = i ? db : da;
+        bt.addEventListener('click', () => { p[key] = i; x.classList.toggle('on', !p[key]); y.classList.toggle('on', !!p[key]); changed(s); setHint(dyn, d); });
+        bt.addEventListener('pointerenter', () => setHint(dyn, d)); bt.addEventListener('pointerleave', () => setHint(null)); });
+      x.classList.toggle('on', !p[key]); y.classList.toggle('on', !!p[key]); return [x, y]; };
+    const [bC, bL] = pair('limit', 'COMP', 'LIMIT', 'COMP：約 4:1 のなめらかな圧縮', 'LIMIT：約 12:1。ピークをしっかり抑えます');
+    const [bS, bF] = pair('rel', 'STOCK', 'FAST', 'STOCK：オリジナルどおりのゆっくりしたリリース', 'FAST：リリースを速く（半分戻りが約 2 倍速、残りが約 3 倍速）。ドラムやテンポの速いパートに');
+    face.querySelector('.variant').addEventListener('change', (e) => { p.variant = +e.target.value; changed(s); });
+    face.querySelector('.controls').append(group('', null, [kPR, kG]), col(bC, bL), group('RELEASE', null, [col(bS, bF)]), group('SIDECHAIN', sc, [kE]), group('', null, [kDry]), dynDisplay(s.uid));
+  },
+  otacomp(s, face) {
+    const p = s.p, set = (k) => (v) => { p[k] = v; changed(s); }, get = (k) => () => p[k];
+    const dyn = { uid: s.uid, band: 'dyn' }, tn = { uid: s.uid, band: 'high' };
+    const kS = knob({ label: 'Sens', hl: dyn, min: 0, max: 100, step: 1, get: get('sens'), set: set('sens'), def: 50,
+      desc: () => 'SENS：感度。上げるほど強く潰れて音量がそろい、サステインが伸びます（出力を検出するフィードバック型。ノイズも増えます）' });
+    const kO = knob({ label: 'Output', hl: dyn, min: -24, max: 24, step: 0.5, get: get('output'), set: set('output'), fmt: sdb, def: 0, desc: () => 'OUTPUT：出力レベル' });
+    const toneFmt = (v) => { const g = (v - 50) / 50 * 6; return Math.abs(g) < 0.05 ? 'FLAT' : sdb(g); };
+    const kT = knob({ label: 'Tone', hl: tn, min: 0, max: 100, step: 1, get: get('tone'), set: set('tone'), def: 50, fmt: toneFmt,
+      desc: () => `TONE：2.5 kHz 以上のシェルフ（±6 dB）。潰して丸くなった高域を戻したり、さらに丸めたり。現在 ${toneFmt(p.tone)}` });
+    const kDry = knob({ label: 'Dry', hl: dyn, min: 0, max: 100, step: 1, get: get('dry'), set: set('dry'), fmt: dryFmt, def: 0,
+      desc: () => `DRY：原音を混ぜるパラレル・コンプ。ピッキングのアタックを残したまま伸ばせます。現在 ${dryFmt(p.dry)}` });
+    const bN = document.createElement('button'), bF = document.createElement('button');
+    const ad = ['ATTACK NORMAL：約 6 ms。ピッキングの「パチッ」というアタックが少し残る、ペダルらしい反応', 'ATTACK FAST：約 1 ms。アタックも抑えて平らに'];
+    [bN, bF].forEach((b, i) => { b.type = 'button'; b.className = 'btn tbtn'; b.textContent = i ? 'FAST' : 'NORMAL';
+      b.addEventListener('click', () => { p.attack = i; bN.classList.toggle('on', !p.attack); bF.classList.toggle('on', !!p.attack); changed(s); setHint(dyn, ad[i]); });
+      b.addEventListener('pointerenter', () => setHint(dyn, ad[i])); b.addEventListener('pointerleave', () => setHint(null)); });
+    bN.classList.toggle('on', !p.attack); bF.classList.toggle('on', !!p.attack);
+    face.querySelector('.controls').append(group('', null, [kS, kO]), group('ATTACK', null, [col(bN, bF)]), group('TONE', tn, [kT]), group('', null, [kDry]), dynDisplay(s.uid));
+  },
 };
 
 // ------------------------------------------------------------------ dynamics mini display
@@ -1227,9 +2870,9 @@ function dynDisplay(uid) {
 }
 function refreshDisplays() {
   for (const s of state.slots) {
-    if (s.type === 'pre73') continue;
+    if (!COMP_TYPES.includes(s.type)) continue;
     const cv = document.querySelector(`.dyn[data-dyn="${s.uid}"] canvas`); if (!cv) continue;
-    const m = s.type === 'fet76' ? new VR.Fet76(48000) : new VR.Opto3A(48000); m.setParams(s.p);
+    const m = new VR.MAKERS[s.type](48000); m.setParams(s.p);
     const g = cv.getContext('2d'), W = cv.width, H = cv.height, lo = -48, hi = 0;
     const X = (db) => (db - lo) / (hi - lo) * W, Y = (db) => H - (db - lo) / (hi - lo) * H;
     g.clearRect(0, 0, W, H); g.strokeStyle = '#353a44'; g.lineWidth = 1;
@@ -1238,8 +2881,7 @@ function refreshDisplays() {
     g.strokeStyle = colorOf('dyn'); g.lineWidth = 3; g.beginPath();
     for (let i = 0; i <= 96; i++) {
       const xin = lo + i / 96 * (hi - lo);
-      const det = s.type === 'fet76' ? xin + s.p.input : xin + s.p.peak * 0.4;
-      const o = Math.max(lo, xin - m.gain(det));
+      const o = Math.max(lo, Math.min(hi, m.curve(xin)));
       i ? g.lineTo(X(xin), Y(o)) : g.moveTo(X(xin), Y(o));
     }
     g.stroke();
@@ -1251,7 +2893,12 @@ const CIRCUIT_KEYS = {
   pre73: { comps: ['inX', 'amp', 'outX'], knobs: ['bias', 'headroom', 'iron', 'age', 'noise'] },
   fet76: { comps: ['fet', 'inX', 'out'], knobs: ['bias', 'headroom', 'detector', 'iron', 'age', 'noise'] },
   opto3a: { comps: ['cell', 'amp', 'outX'], knobs: ['memory', 'headroom', 'iron', 'age', 'noise'] },
+  tube610: { comps: ['tube', 'inX', 'outX'], knobs: ['bias', 'headroom', 'iron', 'age', 'noise'] },
+  opto2a: { comps: ['cell', 'tube', 'outX'], knobs: ['memory', 'bias', 'headroom', 'iron', 'age', 'noise'] },
+  otacomp: { comps: ['ota', 'buf'], knobs: ['bias', 'headroom', 'age', 'noise'] },
 };
+// HEADROOM is shown as B+ for tubes and as battery voltage for the pedal
+const headroomFmt = (type) => type === 'tube610' || type === 'opto2a' ? (v) => Math.round(v * 10) + ' V' : type === 'otacomp' ? (v) => (v / 24 * 9).toFixed(1) + ' V' : KNOB_SPEC.headroom.fmt;
 const KNOB_SPEC = {
   bias: { label: 'Bias', min: -100, max: 100, step: 1, def: 0, fmt: (v) => (v > 0 ? '+' : '') + v },
   headroom: { label: 'Headroom', min: 18, max: 30, step: 0.5, def: 24, fmt: (v) => v + ' V' },
@@ -1285,9 +2932,9 @@ function buildCircuit(s) {
   }
   const knobs = document.createElement('div'); knobs.className = 'group';
   for (const key of K.knobs) {
-    const k = KNOB_SPEC[key];
+    const k = Object.assign({}, KNOB_SPEC[key], key === 'headroom' ? { fmt: headroomFmt(s.type) } : {});
     knobs.append(knob({ label: k.label, hl, min: k.min, max: k.max, step: k.step, def: k.def, fmt: k.fmt,
-      get: () => (p[key] === undefined ? k.def : p[key]), set: (v) => { p[key] = v; changed(s); }, desc: () => KNOB_DESC[key] + `（現在 ${k.fmt(p[key] === undefined ? k.def : p[key])}）` }));
+      get: () => (p[key] === undefined ? k.def : p[key]), set: (v) => { p[key] = v; changed(s); }, desc: () => knobDesc(s.type, key) + `（現在 ${k.fmt(p[key] === undefined ? k.def : p[key])}）` }));
   }
   const harm = document.createElement('div'); harm.className = 'harm'; harm.dataset.harm = s.uid;
   harm.innerHTML = '<canvas width="600" height="260" aria-label="倍音のグラフ"></canvas>';
@@ -1334,7 +2981,7 @@ function buildRack() {
     const info = MOD_INFO[s.type], mod = document.createElement('article'), p = s.p;
     mod.className = 'mod' + (s.on ? '' : ' off'); mod.dataset.uid = s.uid;
     const variants = SPEC[s.type].variants;
-    const hasCont = s.type === 'pre73' || s.type === 'opto3a';
+    const hasCont = s.type === 'pre73' || s.type === 'opto3a';   // stepless frequency mode exists for these two
     mod.innerHTML = `
       <div class="rail">
         <div class="slot" title="信号の順番">${idx + 1}</div>
@@ -1426,6 +3073,9 @@ function curvesFor(s) {
   const out = { key, analog: VR.responseAnalog(s.type, s.p, 48000, FREQS) };
   if (s.type === 'pre73') out.r73 = VR.response73(s.p, 48000, FREQS);
   if (s.type === 'opto3a') out.sc = VR.response3aSC(s.p, 48000, FREQS);
+  if (s.type === 'tube610') out.r610 = VR.response610(s.p, 48000, FREQS);
+  if (s.type === 'opto2a') out.sc = VR.response2aSC(s.p, 48000, FREQS);
+  if (s.type === 'otacomp') out.tone = VR.responseTone(s.p, 48000, FREQS);
   curveCache.set(s.uid, out); return out;
 }
 function drawGraph() {
@@ -1453,7 +3103,13 @@ function drawGraph() {
     g.fillStyle = '#7d8492'; g.textAlign = 'right'; g.fillText((dd > 0 ? '+' : '') + dd, padL - 5, Y(dd)); }
 
   const total = new Array(NF).fill(0), analogSum = new Array(NF).fill(0);
-  const n73 = state.slots.filter((s) => s.type === 'pre73').length;
+  const n73 = state.slots.filter((s) => s.type === 'pre73').length, n610 = state.slots.filter((s) => s.type === 'tube610').length;
+  const fillBand = (arr, band, on, hl, dim) => {
+    if (!arr || arr.every((v) => Math.abs(v) < 0.05)) return;
+    g.beginPath(); g.moveTo(X(FREQS[0]), Y(0)); FREQS.forEach((f, i) => g.lineTo(X(f), Y(arr[i]))); g.lineTo(X(FREQS[NF - 1]), Y(0)); g.closePath();
+    g.globalAlpha = on ? (hl ? 0.45 : dim ? 0.06 : 0.14) : 0.04; g.fillStyle = colorOf(band); g.fill();
+    g.globalAlpha = on ? (hl ? 1 : dim ? 0.3 : 0.7) : 0.2; g.strokeStyle = colorOf(band); g.lineWidth = hl ? 2.5 : 1.5; line(arr); g.stroke(); g.globalAlpha = 1;
+  };
   let anyAnalog = false;
   const markers = [];
   for (const s of state.slots) {
@@ -1475,12 +3131,27 @@ function drawGraph() {
       for (const [b, name] of [['hpf', 'HPF'], ['low', 'LOW'], ['mid', 'MID'], ['high', 'HIGH'], ['lpf', 'LPF']])
         if (F[b] && active) markers.push({ b, f: F[b], name: name + (n73 > 1 ? '·' + slotNo(s) : ''), uid: s.uid });
     }
-    if (s.type === 'opto3a') {
+    if (s.type === 'tube610') {
+      const p = s.p;
+      if (active) c.r610.total.forEach((d, i) => (total[i] += d));
+      for (const b of ['imp', 'low', 'high']) {
+        const hl = highlight && highlight.uid === s.uid && highlight.band === b;
+        fillBand(c.r610.bands[b], b, active && (p.eqIn || b === 'imp'), hl, highlight && !hl);
+      }
+      const F = VR.freqs610(p);
+      if (active && p.eqIn) for (const [b, name] of [['low', 'LOW'], ['high', 'HIGH']]) markers.push({ b, f: F[b], name: name + (n610 > 1 ? '·' + slotNo(s) : ''), uid: s.uid });
+    }
+    if (s.type === 'otacomp') {
+      if (active) c.tone.forEach((d, i) => (total[i] += d));
+      const hl = highlight && highlight.uid === s.uid && highlight.band === 'high';
+      fillBand(c.tone, 'high', active, hl, highlight && !hl);
+    }
+    if (s.type === 'opto3a' || s.type === 'opto2a') {
       const hl = highlight && highlight.uid === s.uid && highlight.band === 'sc';
-      if (s.p.hf > 0 || hl) {
+      if ((s.type === 'opto3a' ? s.p.hf : s.p.emph) > 0 || hl) {
         g.setLineDash([6, 4]); g.strokeStyle = colorOf('sc'); g.lineWidth = hl ? 2.5 : 1.5; g.globalAlpha = active ? (highlight && !hl ? 0.35 : 1) : 0.3;
         line(c.sc); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
-        if (hl) { g.fillStyle = colorOf('sc'); g.textAlign = 'right'; g.fillText(`Opto·${slotNo(s)} 検出回路の感度`, X(18000), Y(c.sc[NF - 1]) - 10); }
+        if (hl) { g.fillStyle = colorOf('sc'); g.textAlign = 'right'; g.fillText(`${MOD_INFO[s.type].title}·${slotNo(s)} 検出回路の感度`, X(18000), Y(c.sc[NF - 1]) - 10); }
       }
     }
   }
@@ -1520,13 +3191,13 @@ G.addEventListener('pointermove', (e) => {
   const r = G.getBoundingClientRect(), f = 20 * Math.pow(1000, (e.clientX - r.left - 34) / (r.width - 42));
   if (f < 20 || f > 20000) return;
   let best = null, bd = 1e9;
-  for (const s of state.slots) if (s.type === 'pre73' && s.on) {
-    const F = VR.freqs73(s.p);
+  for (const s of state.slots) if (s.on && (s.type === 'pre73' || (s.type === 'tube610' && s.p.eqIn))) {
+    const F = s.type === 'pre73' ? VR.freqs73(s.p) : VR.freqs610(s.p);
     for (const b of ['hpf', 'low', 'mid', 'high', 'lpf']) if (F[b]) { const d = Math.abs(Math.log(f / F[b])); if (d < bd) { bd = d; best = { uid: s.uid, band: b, s }; } }
   }
   if (!best) return;
   const names = { hpf: 'HPF つまみ', low: 'LOW の FREQ / GAIN', mid: 'MID の FREQ / GAIN', high: 'HIGH の FREQ / GAIN', lpf: 'LPF つまみ（Classic+）' };
-  setHint({ uid: best.uid, band: best.band }, `<b>${f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : Math.round(f) + ' Hz'}</b> 付近を動かすのは → ${slotNo(best.s)} 番の Pre / EQ の ${names[best.band]}`);
+  setHint({ uid: best.uid, band: best.band }, `<b>${f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : Math.round(f) + ' Hz'}</b> 付近を動かすのは → ${slotNo(best.s)} 番の ${MOD_INFO[best.s.type].title} の ${names[best.band]}`);
 });
 G.addEventListener('pointerleave', () => setHint(null));
 
@@ -1534,7 +3205,7 @@ G.addEventListener('pointerleave', () => setHint(null));
 function frame() {
   $('#mIn').style.width = pct(meterState.in) + '%'; $('#mOut').style.width = pct(meterState.out) + '%';
   for (const s of state.slots) {
-    if (s.type === 'pre73') continue;
+    if (!COMP_TYPES.includes(s.type)) continue;
     const d = document.querySelector(`.dyn[data-dyn="${s.uid}"]`); if (!d) continue;
     const gr = s.on && !state.bypass ? (meterState.gr[s.uid] || 0) : 0;
     d.querySelector('.grnum').textContent = '−' + gr.toFixed(1);
